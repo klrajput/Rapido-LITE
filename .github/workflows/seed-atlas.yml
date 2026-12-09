@@ -1,0 +1,41 @@
+name: Seed Atlas database
+
+# Use this when your local network blocks outbound MongoDB port 27017 (it does on some ISPs /
+# campus networks). GitHub runners have open outbound access, so they can reach Atlas.
+#
+# Setup once:
+#   1. Repo Settings -> Secrets and variables -> Actions -> New repository secret
+#      Name: MONGO_URI   Value: mongodb+srv://<user>:<pass>@<cluster>/rapido-lite?retryWrites=true&w=majority
+#   2. Make sure Atlas Network Access allows 0.0.0.0/0.
+#   3. Actions -> "Seed Atlas database" -> Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type seed to wipe and reseed the Atlas database'
+        required: true
+        default: ''
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ github.event.inputs.confirm == 'seed' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install server dependencies
+        run: npm --prefix server ci --no-audit --no-fund
+      - name: Seed Atlas
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'seed-only-secret-not-used-by-the-api' }}
+          NODE_ENV: production
+        run: node server/scripts/seed.js
+      - name: Verify counts
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'seed-only-secret-not-used-by-the-api' }}
+        run: node server/scripts/verify-seed.mjs

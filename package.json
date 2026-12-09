@@ -4,7 +4,9 @@
   "version": "1.0.0",
   "description": "Rapido-lite (W3Grads PS05) - rider, captain and admin ride booking with dispatch, surge and ledger",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "install:all": "npm install && npm --prefix server install && npm --prefix client install",
     "seed": "npm --prefix server run seed",
@@ -14,7 +16,12 @@
     "smoke": "bash scripts/smoke.sh",
     "race": "node scripts/race.js",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "build": "npm --prefix client run build",
+    "start": "node server/src/server.js",
+    "docker:up": "docker compose up -d --build",
+    "docker:seed": "docker compose exec api node server/scripts/seed.js",
+    "ci:test": "node --test server/test/"
   },
   "devDependencies": {
     "eslint": "^9.17.0",

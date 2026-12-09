@@ -1,23 +1,29 @@
-# Render blueprint for the Rapido-lite backend (one instance only: offer timers and live
-# positions are in memory). Create the service from this file or set the fields manually.
+# Render blueprint - ONE Docker web service that serves the React SPA + /api/v1 + Socket.io.
+# Create it from this file (Blueprint) or manually: runtime Docker, health check /health,
+# single instance only (offer timers and live positions live in memory).
 services:
   - type: web
-    name: rapido-lite-api
-    runtime: node
-    rootDir: server
+    name: rapido-lite
+    runtime: docker
     plan: free
-    buildCommand: npm install
-    startCommand: node src/server.js
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /health
+    autoDeploy: true
     envVars:
       - key: NODE_ENV
         value: production
+      - key: SERVE_CLIENT
+        value: "true"
       - key: MONGO_URI
-        sync: false
+        sync: false # Atlas URI, Network Access 0.0.0.0/0, database name rapido-lite
       - key: JWT_SECRET
         generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
       - key: CLIENT_URL
-        sync: false
+        sync: false # public service URL, e.g. https://rapido-lite.onrender.com (no trailing slash)
       - key: OSRM_URL
         value: https://router.project-osrm.org
       - key: OFFER_TIMEOUT_MS

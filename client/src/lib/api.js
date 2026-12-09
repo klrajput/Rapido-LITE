@@ -1,7 +1,10 @@
 import axios from 'axios';
 
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const sameOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5050';
+// In a single-service deployment the SPA and the API share an origin, so building without
+// VITE_API_URL/VITE_SOCKET_URL just works. Vite dev sets them in client/.env.
+export const API_URL = import.meta.env.VITE_API_URL || `${sameOrigin}/api/v1`;
+export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || sameOrigin;
 export const TOKEN_KEY = 'rapido_token';
 export const USER_KEY = 'rapido_user';
 

@@ -4,6 +4,8 @@ Bike-taxi booking demo with **rider, captain and admin apps**, an atomic dispatc
 surge, integer-paise ledger and a 20-captain simulator. One repo, one Express + Socket.io process,
 MongoDB Atlas-compatible replica set, React (Vite) + Tailwind frontend.
 
+[![CI](https://github.com/Kartikm-hub/rapido-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/Kartikm-hub/rapido-lite/actions/workflows/ci.yml)
+
 > **Academic project. No real rides, payments or drivers.**
 
 | | |
@@ -217,33 +219,59 @@ docs/              PROJECT, REQUIREMENTS, AGENTS, TECHNICAL_DESIGN, BACKEND_PLAN
                    INTEGRATION_PLAN, DEPLOYMENT_PLAN, PLUGINS_AND_TOOLS, api.md, fixtures/, explain/
 SPEC.md            the frozen contract (models, endpoints, formulas, service signatures, error codes)
 PROMPTS.md         the key build prompts in order
-render.yaml        Render blueprint (single instance, root server/, health /health)
+Dockerfile         single-service production image (SPA + API + sockets, non-root, /health)
+docker-compose.yml local/one-command production stack (MongoDB replica set + app on :8080)
+render.yaml        Render blueprint (one Docker web service, health /health)
+.github/workflows  ci.yml (tests + build + smoke + race) and seed-atlas.yml (seed Atlas from CI)
+docs/DEPLOY.md     deployment runbook: Render+Atlas, Docker/VPS, split Vercel, troubleshooting
 ```
 
-## Deployment status
+## Deployment
 
-Local-first by decision, because the cloud path was blocked in this build environment:
+The repo is **deployment-ready**: one Docker image serves the built React SPA, `/api/v1` and Socket.io
+from a single origin, with a Render blueprint, a Docker Compose stack, a CI pipeline and a seed
+workflow. Full runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
-1. **Render** — no Render account or API token exists on the build machine (`render` CLI absent,
-   `RENDER_API_KEY` unset), so a web service could not be created. `render.yaml` is ready: root
-   `server/`, build `npm install`, start `node src/server.js`, health `/health`, one instance only
-   (offer timers + live positions are in memory).
-2. **MongoDB Atlas** — the provided cluster rejects this network. DNS resolves, but TCP/27017 is
-   filtered from the build machine (`TCP TIMEOUT` on all three replica-set nodes), so seeding Atlas
-   from here is impossible even with `0.0.0.0/0` in Network Access. The exact error is
-   `MongooseServerSelectionError: Could not connect to any servers in your MongoDB Atlas cluster`
-   (`type: 'ReplicaSetNoPrimary'`). All verification therefore ran against an equivalent local
-   replica set (`mongodb://127.0.0.1:27017/rapido-lite?replicaSet=rs0`).
-3. **Vercel** — the Vercel CLI on this machine is authenticated to a third-party account
-   (`vercel whoami` → `dhruvbhadhotiya`), not the repo owner; deploying there without an explicit
-   request would misattribute the deployment. `client/vercel.json` (SPA rewrite) is ready.
+| Artifact | What it does |
+|---|---|
+| `Dockerfile` | multi-stage: build Vite client -> production-only server deps -> single Node image (`/health` healthcheck, non-root) |
+| `docker-compose.yml` | one command: MongoDB 7 replica set (transactions) + app on http://localhost:8080 |
+| `render.yaml` | Render blueprint: one Docker web service, health `/health`, generated `JWT_SECRET`, `autoDeploy` |
+| `.github/workflows/ci.yml` | installs, inits an rs0 Mongo service, runs server lint + unit/concurrency tests, builds the client, seeds, boots the production server, runs `scripts/smoke.sh` and `scripts/race.js` |
+| `.github/workflows/seed-atlas.yml` | seeds Atlas from a GitHub runner (workaround for networks that block outbound MongoDB port 27017) |
+| `client/vercel.json` | optional split deploy: static SPA with an `/index.html` rewrite |
 
-To deploy when credentials are available: create the Render service from `render.yaml`, set
-`MONGO_URI` (Atlas, `0.0.0.0/0` allowed), `JWT_SECRET`, then `CLIENT_URL` = the exact Vercel origin
-(no trailing slash); run `npm run seed` once with `MONGO_URI` pointing at Atlas; deploy `client/` to
-Vercel (framework Vite, output `dist`, root `client/`); set `VITE_API_URL`/`VITE_SOCKET_URL` to the
-Render origin; redeploy; run the simulator with `API_URL` set to the Render URL and `npm run race`
-against it.
+### Quick deploy
+
+```bash
+# Render + Atlas (exam plan): import render.yaml, set MONGO_URI + CLIENT_URL, then seed Atlas
+# (locally or via the "Seed Atlas database" workflow). Details: docs/DEPLOY.md#option-a.
+
+# Any VPS / local box with Docker:
+cp .env.example .env            # set JWT_SECRET
+docker compose up -d --build
+docker compose exec api node server/scripts/seed.js
+# -> http://localhost:8080  (SPA + API + sockets, one origin)
+
+# Local production demo without Docker:
+npm --prefix client run build && NODE_ENV=production npm start   # http://localhost:5050
+```
+
+### Why the public live link is not up from this build machine
+
+Verified blockers in this environment, not code problems:
+
+1. **Atlas egress blocked** — DNS resolves the cluster, but TCP/27017 times out from this network for
+   all three replica-set nodes (`ReplicaSetNoPrimary`), even with `0.0.0.0/0` in Atlas Network Access.
+   That is why seeding runs through the `seed-atlas.yml` GitHub workflow or any machine with 27017 open.
+2. **No Render credentials on the machine** — `render` CLI absent and no `RENDER_API_KEY`; the service
+   is created from `render.yaml` in the Render dashboard (one click + two env vars).
+3. **Vercel CLI is authenticated to a third-party account** (`vercel whoami` -> `dhruvbhadhotiya`), not
+   the repo owner, so the optional split frontend deploy was not pushed to that account.
+
+Everything else was verified locally in **production mode**: the single image serves the SPA at `/`,
+deep links (`/rider/history` -> 200), the JSON API, `/health`, and `scripts/smoke.sh`/`scripts/race.js`
+pass against it (`docs/DEPLOY.md` has the checklist).
 
 ## Known limitations
 

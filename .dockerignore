@@ -1,0 +1,16 @@
+# Never ship local env files: a client/.env would bake localhost URLs into the production SPA.
+**/node_modules
+**/dist
+.git
+.github
+.npm-cache
+.docker-config
+.docker-buildx
+**/.env
+**/.env.local
+**/.env.*.local
+!**/.env.example
+*.log
+.DS_Store
+.venv-tools
+docs/screenshots

@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -8,6 +11,12 @@ import routes from './routes/index.js';
 import { errorHandler, notFoundHandler } from './middlewares/error.js';
 import { generalLimiter } from './middlewares/rateLimit.js';
 import { uploadsDir } from './middlewares/upload.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+/** Built SPA (client/dist). Present in Docker/Render builds, absent in plain `npm run dev:server`. */
+export const clientDist = path.resolve(here, '../../client/dist');
+const spaIndex = path.join(clientDist, 'index.html');
+const hasClientBuild = config.serveClient && fs.existsSync(spaIndex);
 
 const app = express();
 
@@ -38,7 +47,28 @@ app.get('/health', (_req, res) =>
 );
 
 app.use('/api/v1', routes);
+
+// --- Production single-service mode: Express also serves the built React SPA ---
+if (hasClientBuild) {
+  app.use(
+    express.static(clientDist, {
+      index: false,
+      maxAge: '1y',
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+      },
+    })
+  );
+  // SPA fallback for client-side routes; unknown /api paths still get the JSON error envelope.
+  app.get(/^\/(?!api\/|uploads\/|socket\.io\/|health$).*/, (_req, res) => res.sendFile(spaIndex));
+} else if (config.serveClient) {
+  // eslint-disable-next-line no-console
+  console.warn('[api] client/dist not found - run "npm --prefix client run build" for single-service mode');
+}
+
 app.use(notFoundHandler);
 app.use(errorHandler);
+
+export const serverInfo = { hasClientBuild, clientDist };
 
 export default app;

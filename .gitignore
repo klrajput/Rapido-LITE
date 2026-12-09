@@ -7,3 +7,5 @@ dist/
 coverage/
 .vercel
 .npm-cache/
+.docker-config/
+.docker-buildx/

@@ -9,7 +9,7 @@ dotenv.config({ path: path.resolve(here, '../../../.env') });
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().default(5000),
+  PORT: z.coerce.number().default(5050),
   MONGO_URI: z.string().min(1, 'MONGO_URI is required'),
   JWT_SECRET: z.string().min(8, 'JWT_SECRET must be at least 8 chars'),
   JWT_EXPIRES_IN: z.string().default('7d'),
@@ -22,6 +22,7 @@ const schema = z.object({
   SIMULATOR_ENABLED: z.string().default('false'),
   GPS_FLUSH_MS: z.coerce.number().default(20000),
   ADMIN_LIVE_MS: z.coerce.number().default(2000),
+  SERVE_CLIENT: z.string().default('true'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -37,6 +38,7 @@ export const config = {
   ...e,
   isProd: e.NODE_ENV === 'production',
   simulatorEnabled: String(e.SIMULATOR_ENABLED).toLowerCase() === 'true',
+  serveClient: String(e.SERVE_CLIENT).toLowerCase() !== 'false',
   serviceCenter: { lat: Number.isFinite(lat) ? lat : 27.4924, lng: Number.isFinite(lng) ? lng : 77.6737 },
   jwt: { secret: e.JWT_SECRET, expiresIn: e.JWT_EXPIRES_IN },
   clientUrls: e.CLIENT_URL.split(',').map((u) => u.trim()).filter(Boolean),
