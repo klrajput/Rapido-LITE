@@ -12,17 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    services:
-      mongo:
-        image: mongo:7
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 30
-
     env:
       MONGO_URI: mongodb://127.0.0.1:27017/rapido-lite-ci?replicaSet=rs0
       JWT_SECRET: ci-only-secret-not-used-in-production
@@ -45,8 +34,19 @@ jobs:
           npm --prefix server ci --no-audit --no-fund
           npm --prefix client ci --no-audit --no-fund
 
-      - name: Initialise MongoDB replica set
-        run: node server/scripts/init-replset.mjs
+      - name: Start MongoDB 7 replica set
+        run: |
+          docker run -d --name mongo-ci -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec mongo-ci mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' >/dev/null 2>&1 && break
+            sleep 1
+          done
+          docker exec mongo-ci mongosh --quiet --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27017'}]})"
+          for i in $(seq 1 40); do
+            docker exec mongo-ci mongosh --quiet --eval 'db.adminCommand({hello:1}).isWritablePrimary' | grep -q true && break
+            sleep 1
+          done
+          docker exec mongo-ci mongosh --quiet --eval 'db.adminCommand({hello:1}).isWritablePrimary'
 
       - name: Lint the server
         run: npm --prefix server run lint
@@ -77,4 +77,4 @@ jobs:
 
       - name: Show server logs on failure
         if: failure()
-        run: tail -200 /tmp/server.log
+        run: tail -200 /tmp/server.log 2>/dev/null || true
