@@ -2,7 +2,7 @@
 # End-to-end smoke test: admin approve -> captain online -> rider estimate/book -> accept ->
 # arrived -> start (OTP) -> complete -> ledger rows -> rating -> history. Plain curl + jq.
 set -euo pipefail
-API="${API_URL:-http://localhost:5000}/api/v1"
+API="${API_URL:-http://localhost:5050}/api/v1"
 J() { jq -r "$1"; }
 say() { printf '\n\033[1;33m== %s ==\033[0m\n' "$1"; }
 fail() { printf '\033[1;31mFAIL: %s\033[0m\n' "$1"; exit 1; }
@@ -19,6 +19,12 @@ AT=$(echo "$ADMIN" | J '.data.token'); CT=$(echo "$CAP" | J '.data.token'); RT=$
 CAP_ID=$(echo "$CAP" | J '.data.captain.id')
 [ "$AT" != "null" ] && [ "$CT" != "null" ] && [ "$RT" != "null" ] || fail "login tokens"
 echo "captainId=$CAP_ID"
+
+say "leave exactly one free captain (the smoke captain)"
+LIVE=$(curl -fsS "$API/admin/live" -H "authorization: Bearer $AT")
+for OTHER in $(echo "$LIVE" | jq -r --arg cap "$CAP_ID" '.data.captains[] | select(.status=="ONLINE" and .id!=$cap) | .id'); do
+  curl -sS -X PATCH "$API/admin/captains/$OTHER" -H "authorization: Bearer $AT" -H 'content-type: application/json' -d '{"status":"OFFLINE"}' >/dev/null || true
+done
 
 say "captain goes ONLINE"
 curl -fsS -X PATCH "$API/captains/me/status" -H "authorization: Bearer $CT" -H 'content-type: application/json' -d '{"status":"ONLINE"}' | J '.data.status' | grep -q ONLINE || fail "captain online"

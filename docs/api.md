@@ -38,7 +38,7 @@ All money fields are **integer paise** (`16700` = ₹167). A JSON example for ev
 | PATCH | `/admin/settings` | ADMIN | partial settings | settings |
 | GET | `/admin/live` | ADMIN | – | `{ts,captains[],activeRides[]}` |
 | GET | `/admin/stats` | ADMIN | – | KPI object |
-| PATCH | `/admin/captains/:id` | ADMIN | `{approved?,isActive?,block?}` | `{id,approved,status,isActive}` |
+| PATCH | `/admin/captains/:id` | ADMIN | `{approved?,isActive?,block?,status?}` | `{id,approved,status,isActive}` |
 | GET | `/health` | – | – | `{status:'ok',uptimeS,env}` |
 
 Error codes: `VALIDATION_ERROR` 400, `INVALID_OTP` 400, `OUT_OF_SERVICE_AREA` 400, `UNAUTHENTICATED` 401,

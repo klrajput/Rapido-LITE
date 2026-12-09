@@ -58,7 +58,7 @@ export async function setStatus(req, res) {
   const { status } = req.body;
   if (!captain.approved) throw new AppError('FORBIDDEN', 'Captain not approved by admin yet');
   if (captain.currentRideId && status !== captain.status) {
-    if (status === 'OFFLINE') throw new AppError('RIDE_CONFLICT', 'Finish the active ride before going offline');
+    throw new AppError('RIDE_CONFLICT', 'Finish the active ride before changing status');
   }
   captain.status = status;
   captain.lastSeenAt = new Date();

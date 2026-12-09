@@ -22,6 +22,8 @@ export const patchCaptainSchema = z.object({
   approved: z.boolean().optional(),
   isActive: z.boolean().optional(),
   block: z.boolean().optional(),
+  // Force a status (used by the race proof to keep exactly one free captain).
+  status: z.enum(['ONLINE', 'OFFLINE']).optional(),
 });
 
 export default { settingsPatchSchema, patchCaptainSchema };

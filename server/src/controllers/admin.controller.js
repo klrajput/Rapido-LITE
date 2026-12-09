@@ -115,7 +115,7 @@ export async function stats(_req, res) {
 
 export async function patchCaptain(req, res) {
   const { id } = req.params;
-  const { approved, isActive, block } = req.body;
+  const { approved, isActive, block, status } = req.body;
   const captain = await Captain.findById(id);
   if (!captain) throw new AppError('NOT_FOUND', 'Captain not found');
   if (typeof approved === 'boolean') captain.approved = approved;
@@ -132,6 +132,24 @@ export async function patchCaptain(req, res) {
     captain.pendingOfferRideId = null;
   }
   if (block === false) await User.updateOne({ _id: captain.userId }, { $set: { isActive: true } });
+  if (status) {
+    if (captain.currentRideId && status !== captain.status) {
+      throw new AppError('RIDE_CONFLICT', 'Captain is on an active ride');
+    }
+    if (status === 'ONLINE' && !captain.approved) {
+      throw new AppError('FORBIDDEN', 'Approve the captain before setting ONLINE');
+    }
+    if (status === 'OFFLINE') {
+      captain.pendingOfferRideId = null;
+      try {
+        const { expirePendingOfferForCaptain } = await import('../services/dispatch.service.js');
+        await expirePendingOfferForCaptain(String(captain._id));
+      } catch {
+        /* non fatal */
+      }
+    }
+    captain.status = status;
+  }
   await captain.save();
   return ok(res, {
     id: String(captain._id),
