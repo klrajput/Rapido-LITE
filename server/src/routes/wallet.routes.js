@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { requireAuth } from '../middlewares/auth.js';
-import { AppError } from '../utils/errors.js';
+import { validate } from '../middlewares/validate.js';
+import { topupSchema } from '../validators/wallet.validators.js';
+import { getWallet, topup } from '../controllers/wallet.controller.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
 
-// OWNER: slice C - replace with wallet controller per SPEC.
-const stub = (_req, _res, next) => next(new AppError('NOT_IMPLEMENTED', 'wallet slice not implemented yet (slice C)'));
 const router = Router();
 router.use(requireAuth);
-router.get('/', stub);
-router.post('/topup', stub);
+router.get('/', asyncHandler(getWallet));
+router.post('/topup', validate({ body: topupSchema }), asyncHandler(topup));
 export default router;

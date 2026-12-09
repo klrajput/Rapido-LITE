@@ -1,13 +1,16 @@
 import { Router } from 'express';
 import { requireAuth } from '../middlewares/auth.js';
-import { AppError } from '../utils/errors.js';
+import { validate } from '../middlewares/validate.js';
+import { txQuerySchema } from '../validators/wallet.validators.js';
+import { track } from '../controllers/track.controller.js';
+import { list as listTransactions } from '../controllers/transaction.controller.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
 
-// OWNER: slice C - public read-only share tracking, no auth.
-const stub = (_req, _res, next) => next(new AppError('NOT_IMPLEMENTED', 'track slice not implemented yet (slice C)'));
+// Public read-only trip tracking: the shared page polls this every 3 s (no sockets).
 const router = Router();
-router.get('/:token', stub);
+router.get('/:token', asyncHandler(track));
 export default router;
 
 export const transactionsRouter = Router();
 transactionsRouter.use(requireAuth);
-transactionsRouter.get('/', (_req, _res, next) => next(new AppError('NOT_IMPLEMENTED', 'transactions slice not implemented yet (slice C)')));
+transactionsRouter.get('/', validate({ query: txQuerySchema }), asyncHandler(listTransactions));
