@@ -129,11 +129,11 @@ MongoDB Atlas (replica set: transactions + 2dsphere)
 
 ## Screenshots
 
-| Live admin console (Render) | Live login (Render) | Local production image |
+| Live admin live map (Render, OSM tiles) | Live rider home (Render) | Live login (Render) |
 |---|---|---|
-| ![Live admin console](docs/screenshots/live-admin.png) | ![Live login](docs/screenshots/live-login.png) | ![Admin live map](docs/screenshots/production-admin.png) |
+| ![Live admin console](docs/screenshots/live-admin.png) | ![Live rider home](docs/screenshots/live-rider.png) | ![Live login](docs/screenshots/live-login.png) |
 
-More UI screens: [rider home](docs/screenshots/rider-home.png), [captain home](docs/screenshots/captain-home.png).
+More UI screens: [rider home](docs/screenshots/rider-home.png), [captain home](docs/screenshots/captain-home.png), [local production image](docs/screenshots/production-admin.png).
 
 ## Local setup
 
@@ -261,7 +261,9 @@ runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
   exactly one `ACCEPTED`, the other `NO_CAPTAIN`/409)
 - 20-captain simulator connected over Socket.io to the live backend and completed a real ride
   (booked 10:55, `STARTED` → `COMPLETED` in 78 s, fare finalised in paise)
-- Admin live map on the live site showed 25 captains (18 online / 2 on trip) updating every 2 s
+- Admin live map on the live site shows all 25 captains on OpenStreetMap tiles, updating every 2 s
+- Leaflet tiles + Photon address search / reverse geocoding verified unblocked in the production CSP
+  (verified headless: 9/9 tiles loaded, `photon.komoot.io` 200, pickup auto-resolved to a Mathura address)
 
 Deployment artifacts in the repo: `Dockerfile`, `docker-compose.yml`, `render.yaml`, `.dockerignore`,
 `.github/workflows/{ci,deploy,seed-atlas}.yml`, `server/scripts/seed-core.js` + `SEED_ON_BOOT`.
