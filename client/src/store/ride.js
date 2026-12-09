@@ -7,6 +7,9 @@ export const useRide = create((set, get) => ({
   estimate: null,
   currentRide: null,
   history: [],
+  historyPage: 1,
+  historyHasMore: false,
+  historyTotal: 0,
   loading: false,
   error: null,
 
@@ -55,10 +58,17 @@ export const useRide = create((set, get) => ({
     }
   },
 
-  fetchHistory: async (page = 1) => {
+  fetchHistory: async (page = 1, { append = false } = {}) => {
     const data = await api.get('/rides', { params: { page, limit: 20 } });
-    set({ history: data.items || data.rides || data, });
-    return data;
+    const items = data.items || data.rides || (Array.isArray(data) ? data : []);
+    const hasMore = typeof data.hasMore === 'boolean' ? data.hasMore : items.length >= 20;
+    set((s) => ({
+      history: append ? [...s.history, ...items] : items,
+      historyPage: page,
+      historyHasMore: hasMore,
+      historyTotal: data.total ?? items.length,
+    }));
+    return { ...data, items, page: data.page ?? page, hasMore };
   },
 
   cancelRide: async (id, reason) => {

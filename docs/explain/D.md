@@ -1,0 +1,7 @@
+# Slice D — rider app (client/src/apps/rider, map/, components/)
+
+- `apps/rider/Home.jsx`: full-height map with auto-located pickup, "Where to?" Photon search, localStorage recents, geolocate button, soft geohash6 nearby-captain dots refreshed every 15 s, active-ride banner and a bottom sheet CTA that carries the route to Estimate.
+- `apps/rider/Estimate.jsx`: debounced re-estimate on draggable P/D pins with reverse geocoding, RoutePolyline, distance/ETA, FareBreakdown with surge badge, WALLET/CASH selector, HAVERSINE approximate banner, OUT_OF_SERVICE_AREA state and Book (estimateId -> /rider/ride/:id).
+- `apps/rider/ActiveRide.jsx`: 2.5 s polling plus `ride:update`/`ride:location` sockets, radius-pulse searching, NO_CAPTAIN retry, captain card + mock call, large OTP, gliding marker with heading, ETA, >30 s signal-lost banner, fee-aware cancel, share link modal, SOS, receipt and one-rating-per-ride dialog.
+- `apps/rider/History.jsx` / `Wallet.jsx`: paginated GET /rides with skeleton/empty/error and receipt links; wallet balance + cashDue warning, transaction direction colours and mock top-up posting integer `amountPaise` to /wallet/topup.
+- `map/` (BaseMap, GlidingMarker, RoutePolyline, SearchBox+reverse geocode, PinLayer, NearbyCaptains) and `components/` (Layout/Footer, draggable BottomSheet, StatusTimeline, FareBreakdown, states, Modal/ConfirmDialog/StarRating/RatingDialog) keep their scaffolded default exports so slice E can reuse them unchanged.
