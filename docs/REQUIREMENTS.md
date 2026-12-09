@@ -1,3 +1,5 @@
+# REQUIREMENTS — acceptance tests and non-functional bar
+
 ID Acceptance test
 AUTH-1 Rider and captain can register and log in. A rider
 token on a captain route returns 403. A socket
@@ -23,7 +25,6 @@ ride becomes NO_CAPTAIN.
 MATCH-2 Two rides and one free captain at the same instant:
 exactly one ride ACCEPTED. Accept after expiry
 returns 409 OFFER_EXPIRED.
-6 / 19
 Non-functional (production-grade list from the PDF)
 zod validation on every API body, and client-side validation on every form.
 One central error middleware, consistent JSON error shape, no stack traces in
@@ -59,7 +60,6 @@ RATE-1 Each side rates once per ride. Captain average
 shows on the offer card.
 SHARE-1 Public link shows name, bike number and live
 position, and stops working when the ride ends.
-7 / 19
 Spec points to settle now (they will come up in the viva)
 The PDF example says 9 requests and 3 free captains gives 1.6x. The PDF formula
 gives 1 + 0.25 x (9/3 - 1) = 1.5x. Implement the formula, and say so in the README.

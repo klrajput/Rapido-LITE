@@ -1,5 +1,6 @@
+# BACKEND PLAN — folder layout, build order, seed and simulator specs
+
 Folder layout
-12 / 19
 server/
   scripts/seed.js
   src/
@@ -38,4 +39,3 @@ then roam again. Config by env: API_URL, COUNT=20, ACCEPT_P=0.6.
 Tests. One test only: fire acceptOffer for two different rides at the same captain in
 parallel and assert exactly one resolves and the other throws a 409. Plus a fare unit check:
 14.2 km and 27 min returns 16700 paise.
-13 / 19

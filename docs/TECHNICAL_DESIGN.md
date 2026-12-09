@@ -1,3 +1,5 @@
+# TECHNICAL DESIGN — architecture, dispatch, pricing, ledger, security
+
 Architecture
 Browser (React + Vite, three role UIs)
   |-- REST /api/v1 ---------------+
@@ -17,7 +19,6 @@ active ride. Admin sockets join admin. The shared trip page does not use sockets
 /api/v1/track/:token is polled every 3 s, which is simpler and safe for a public page.
 Extra endpoints beyond the PDF table (needed by the screens)
 GET /auth/me, GET /rides (history, paginated), GET /rides/active
-9 / 19
 GET /captains/nearby?lat&lng returns captain counts per geohash6 cell, snapped to
 cell centres, never exact positions
 GET /captains/me/earnings returns today, week, per-ride rows
@@ -55,7 +56,6 @@ ACCEPTED
 ACCEPTED,
 ARRIVED
 CANCELLED Captain Raises cancelRate, frees captain
-10 / 19
 Dispatch algorithm (startDispatch)
 1. For radius in 2000, 4000, 6000 metres: get candidates with $geoNear on captains
 (approved, ONLINE, currentRideId null, pendingOfferRideId null, lastSeenAt within 30
@@ -90,7 +90,6 @@ ARRIVED STARTED Captain Correct OTP, max 5 attempts, then
 OTP_LOCKED
 STARTED COMPLETED Captain Fare finalised and charged in one
 transaction
-11 / 19
 positions to Mongo. A job every 2 s emits admin:live. If a captain has been silent for 30 s on
 an active ride, the rider UI shows signal lost with the last position.
 Pricing

@@ -1,3 +1,5 @@
+# PLUGINS AND TOOLS — what the harness already has, what to install
+
 Use only what your harness already has, and install nothing extra. Needed: git, Node 20,
 the GitHub CLI (gh) for repo, PRs and pushes, and the Vercel CLI for deploys. Skill:
 frontend-design, only for the shared layout and theme in the lead scaffold and the rider
@@ -13,4 +15,3 @@ SIMULATOR_ENABLED true (demo only)
 Client variable Value
 VITE_API_URL https://RENDER-URL/api/v1
 VITE_SOCKET_URL https://RENDER-URL
-17 / 19

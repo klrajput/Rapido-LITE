@@ -1,3 +1,5 @@
+# AGENTS — file ownership and rules for every slice
+
 If the team has six people, the sixth owns the Postman collection, README tables,
 PROMPTS.md, QA and the video.
 Rules for every agent
@@ -47,7 +49,6 @@ Offer card with countdown,
 ride screens, earnings chart,
 admin live map, KPIs, settings,
 approvals.
-8 / 19
 Use the git identity already configured on the machine you run on. Never set another
 user.name or user.email, and never add co-author trailers.
 Work on branch feature/NAME, commit after each working step with a conventional

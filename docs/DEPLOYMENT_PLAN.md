@@ -1,3 +1,5 @@
+# DEPLOYMENT PLAN — Atlas, Render, Vercel and the post-deploy checklist
+
 Services. MongoDB Atlas (free cluster), Render (server), Vercel (client).
 Atlas. Create a database user and allow network access from 0.0.0.0/0 for the exam. Copy
 the connection string into MONGO_URI. Run the seed once against it.
@@ -8,7 +10,6 @@ Server variable Value
 PORT set by Render, read from process.env.PORT
 MONGO_URI Atlas connection string
 JWT_SECRET long random string, never committed
-16 / 19
 Vercel. Root directory client, framework Vite, build npm run build, output dist. Add
 vercel.json with a rewrite of every path to /index.html so deep links work.
 Order. Deploy the backend, check /health, seed the Atlas database, deploy the frontend,

@@ -1,3 +1,5 @@
+# FRONTEND PLAN — app structure, design tokens, map behaviour and page checklists
+
 Structure. One Vite React app. Routes are guarded by role: rider routes for RIDER,
 /captain routes for CAPTAIN, /admin for ADMIN, /track/:token public. Zustand stores: auth,
 ride, captain, map. One socket singleton in src/lib/socket.js that connects after login with
@@ -34,7 +36,6 @@ calls OSRM directly.
 Nearby captains on Home come from GET /captains/nearby and are drawn as soft cell-
 level dots, never exact points.
 Pages and their checklist
-14 / 19
 Rider Home: map, Where to? search, recent places, nearby dots, geolocate button.
 Estimate: route, distance, ETA, fare with surge badge, payment method (wallet or
 cash), fare breakdown, Book. Show approximate banner if the server says routing fell

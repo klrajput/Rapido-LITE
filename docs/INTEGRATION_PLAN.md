@@ -1,3 +1,5 @@
+# INTEGRATION PLAN — contracts first, merge order, smoke and race scripts
+
 Contracts first. The lead commits docs/fixtures/ with one example JSON per endpoint
 and per socket event, matching SPEC.md. The frontend agents build against those
 shapes, and the stub controllers return them, so nobody waits for anybody.
@@ -7,7 +9,6 @@ Merge order
 3. D and E into main (min 50 to 55).
 4. Lead integration fixes only, on main or fix/ branches.
 Smoke test script (scripts/smoke.sh, curl)
-15 / 19
 1. Log in as admin, approve a captain.
 2. Log in as a captain, go ONLINE, send a location over the socket (or let the simulator do
 it).

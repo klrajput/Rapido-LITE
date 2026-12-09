@@ -1,3 +1,5 @@
+# PROJECT — goal, rubric, tiers, demo story and definition of done
+
 Goal. Ship a deployed, working Rapido-lite (Rider, Captain and Admin apps in one repo)
 with every P0 feature, a 20-captain simulator, and proof that two riders racing for one free
 captain produce exactly one match.
@@ -16,7 +18,6 @@ rupees. Ravi times out, Imran accepts, Sana sees live position and ETA. Imran ar
 reads the OTP, Imran starts, completes, wallet debits, Imran earns 80 percent. Sana rates.
 Then show surge, then the two-riders-one-captain race.
 Definition of done
-5 / 19
 Public repo with every member in the commit history, README, .env.example,
 PROMPTS.md.
 Frontend and backend deployed, seed data loaded, test credentials in the README.
