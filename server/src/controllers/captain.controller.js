@@ -133,7 +133,7 @@ export async function nearby(req, res) {
     approved: true,
     status: { $in: ['ONLINE', 'ON_TRIP'] },
   })
-    .select('location status')
+    .select('location status lastSeenAt')
     .lean();
 
   const cells = new Map();
@@ -143,12 +143,17 @@ export async function nearby(req, res) {
     entry[kind] += 1;
     cells.set(cell, entry);
   };
+  const liveIds = new Set(live.map((p) => String(p.captainId)));
   live.forEach((p) => add(p.lat, p.lng, 'free'));
+  // Recently active ONLINE captains that have not pinged the live store yet (e.g. right after a boot)
+  // still count, so the map never says "no captains" while dispatch can actually reach them.
+  const freshCutoff = Date.now() - 5 * 60 * 1000;
   online.forEach((c) => {
-    if (c.location?.coordinates?.length === 2) {
-      const [lngv, latv] = c.location.coordinates;
-      if (c.status === 'ON_TRIP') add(latv, lngv, 'busy');
-    }
+    if (c.location?.coordinates?.length !== 2) return;
+    const [lngv, latv] = c.location.coordinates;
+    const seen = c.lastSeenAt ? new Date(c.lastSeenAt).getTime() : 0;
+    if (c.status === 'ON_TRIP') return add(latv, lngv, 'busy');
+    if (!liveIds.has(String(c._id)) && seen >= freshCutoff) add(latv, lngv, 'free');
   });
 
   return ok(res, {

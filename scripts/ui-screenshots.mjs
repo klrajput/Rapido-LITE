@@ -80,7 +80,10 @@ async function connect(port) {
       errors.push((msg.params.exceptionDetails?.exception?.description || '').slice(0, 180));
     }
     if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
-      errors.push(msg.params.entry.text.slice(0, 180));
+      const text = msg.params.entry.text || '';
+      // Fast test navigations abort in-flight WebSocket handshakes; not an app error.
+      if (/WebSocket connection to|WebSocket is closed|websocket error/i.test(text)) return;
+      errors.push(text.slice(0, 180));
     }
     if (msg.method === 'Network.responseReceived') {
       const url = msg.params.response.url;

@@ -1,8 +1,9 @@
 import mongoose from 'mongoose';
 import { Captain } from '../models/Captain.js';
+import { Ride } from '../models/Ride.js';
 import { liveStore } from './live.store.js';
 import { AppError } from '../utils/errors.js';
-import { emitToRide } from './index.js';
+import { emitToRide, emitToUser } from './index.js';
 
 /**
  * OWNER: slice B. Captain socket surface:
@@ -50,13 +51,16 @@ export function registerCaptainHandlers(_io, socket) {
     try {
       const captain = await Captain.findById(captainId).select('currentRideId').lean();
       if (!captain?.currentRideId) return;
-      emitToRide(captain.currentRideId, 'ride:location', {
+      const ride = await Ride.findById(captain.currentRideId).select('riderId').lean();
+      const locationPayload = {
         rideId: String(captain.currentRideId),
         lat,
         lng,
         heading: Number(payload.heading) || 0,
         ts: now,
-      });
+      };
+      emitToRide(captain.currentRideId, 'ride:location', locationPayload);
+      if (ride?.riderId) emitToUser(ride.riderId, 'ride:location', locationPayload);
     } catch {
       /* location forwarding is best effort; the ride must not fail on it */
     }

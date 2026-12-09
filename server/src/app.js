@@ -104,8 +104,9 @@ const cspDirectives = {
     "'self'",
     'ws:',
     'wss:',
-    ...(effectiveGeocoder === 'nominatim' ? geocoderHosts : []),
-    ...(effectiveGeocoder === 'photon' ? ['https://photon.komoot.io'] : []),
+    ...geocoderHosts,
+    // Photon is the secondary geocoder whenever Nominatim has no match, so always allow it.
+    'https://photon.komoot.io',
     ...(googleMapsEnabled ? ['https://*.googleapis.com', 'https://*.google.com', 'blob:'] : []),
   ],
   'script-src': [

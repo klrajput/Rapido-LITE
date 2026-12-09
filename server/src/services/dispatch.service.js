@@ -5,6 +5,7 @@ import { Offer } from '../models/Offer.js';
 import { Ride } from '../models/Ride.js';
 import { User } from '../models/User.js';
 import { liveStore } from '../realtime/live.store.js';
+import { setRideOtp } from './ride.service.js';
 import { emitToRide, emitToUser } from '../realtime/index.js';
 import { haversineMeters } from '../utils/geo.js';
 import { generateOtp, hashOtp } from '../utils/otp.js';
@@ -395,6 +396,7 @@ export async function acceptOffer(rideId, captainId) {
 
   const otp = generateOtp();
   await Ride.updateOne({ _id: rideObjectId }, { $set: { otpHash: hashOtp(otp) } });
+  setRideOtp(String(rideObjectId), otp);
 
   const captainUser = await User.findById(accepted.captain.userId).select('name rating').lean();
   const captainPayload = captainJson(accepted.captain, captainUser);

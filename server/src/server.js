@@ -27,6 +27,15 @@ async function main() {
   const server = http.createServer(app);
   initSocket(server);
 
+  // Built-in demo fleet so the public demo always has captains on the map and matched rides.
+  try {
+    const { startDemoFleet } = await import('./services/demoFleet.service.js');
+    startDemoFleet({ count: Number(process.env.AUTO_SIMULATOR_COUNT || 18) });
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('[demo-fleet] not started:', err.message);
+  }
+
   // Re-arm pending offer timers from the database (dispatch slice B exports this).
   try {
     const dispatch = await import('./services/dispatch.service.js');

@@ -289,9 +289,11 @@ export default function ActiveRide() {
     };
     socket.on('ride:update', onUpdate);
     socket.on('ride:location', onLocation);
+    if (rideId) socket.emit('ride:subscribe', { rideId });
     return () => {
       socket.off('ride:update', onUpdate);
       socket.off('ride:location', onLocation);
+      if (rideId) socket.emit('ride:unsubscribe', { rideId });
     };
   }, [rideId]);
 

@@ -5,9 +5,10 @@
 | | |
 |---|---|
 | App / API / health | https://rapido-lite.onrender.com · `/api/v1` · `/health` |
-| Render service | `srv-dccj0vvlot8c73d36ev0` (Docker, free plan, Singapore, 1 instance) |
+| Render service | `srv-dccmpgetlv9c73dki5d0` (Docker, free plan, Singapore, 1 instance) |
 | Database | MongoDB Atlas replica set, database `rapido-lite`, seeded on first boot via `SEED_ON_BOOT=true` |
 | Auto-deploy | `.github/workflows/deploy.yml` -> Render API on every push to `main` |
+| Demo fleet | `AUTO_SIMULATOR=true` — the server keeps 18 seeded captains online and auto-completes matched rides, so the live map is never empty |
 | DB reset | `.github/workflows/seed-atlas.yml` (needs repository secret `MONGO_URI`) |
 
 Deployed with the Render CLI (`render services create --runtime docker --repo … --plan free`) and the
@@ -158,6 +159,9 @@ npm run simulate                                          # optional
 | `JWT_EXPIRES_IN` | no | `7d` | |
 | `CLIENT_URL` | recommended | `https://<service>.onrender.com` | exact origin(s), comma-separated, no trailing slash; only needed for a split SPA/API deploy (same-origin single service does not need CORS) |
 | `SERVE_CLIENT` | no | `true` | `false` disables SPA serving (API-only deployment) |
+| `AUTO_SIMULATOR` | demo | `true` on Render | built-in fleet: keeps captains online/moving and auto-completes rides (no external simulator) |
+| `AUTO_SIMULATOR_COUNT` | demo | `18` | how many demo captains to keep online |
+| `AUTO_SIMULATOR_SPEED_MPS` | demo | `20` | demo riding speed (demo rides finish < 1 min) |
 | `SEED_ON_BOOT` | demo | `true` on Render | seeds the demo database automatically **only when it is empty** (written by the app itself, so no 27017 egress from your laptop is needed) |
 | `MAP_PROVIDER` | no | `auto` | `auto` = Google Maps when a key is set, else Leaflet/OSM; `google` / `leaflet` force one |
 | `GOOGLE_MAPS_API_KEY` | optional | `AIza…` | Maps JavaScript API + Geocoding API key; see “Google Maps” below |
@@ -195,7 +199,7 @@ Config is runtime (`GET /config.js`), so changing any of these needs only a rest
 | Variable | Default | Purpose |
 |---|---|---|
 | `MAP_PROVIDER` | `osm` | `osm` or optional `google` |
-| `MAP_TILES_URL` | OSM standard tiles | point at any OSM-compatible tile server |
+| `MAP_TILES_URL` | OSM Germany tiles | clean keyless style (`https://tile.openstreetmap.de/{z}/{x}/{y}.png`); `tile.openstreetmap.org` returns 403 for this app |
 | `MAP_TILE_FALLBACKS` | CARTO light + OSM France HOT | free servers tried automatically when the primary tile server is blocked (a notice + retry appears if all fail) |
 | `GEOCODER` | `nominatim` | or `photon` |
 | `NOMINATIM_URL` | `https://nominatim.openstreetmap.org` | self-hosted Nominatim allowed |

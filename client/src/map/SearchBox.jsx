@@ -56,16 +56,7 @@ function nominatimParams(extra = {}) {
 }
 
 /** Nominatim forward search (OpenStreetMap's own geocoder) -> [{label,lat,lng}]. */
-export async function nominatimSearch(query, limit = 5) {
-  const q = String(query || '').trim();
-  if (q.length < 3) return [];
-  const params = nominatimParams({
-    q,
-    addressdetails: '1',
-    limit: String(limit),
-    countrycodes: 'in',
-  });
-  const json = await rateLimitedFetch(`${nominatimBase()}/search?${params.toString()}`);
+const toNominatimResults = (json) => {
   const seen = new Set();
   return (Array.isArray(json) ? json : [])
     .map((r) => ({ label: r.display_name, lat: Number(r.lat), lng: Number(r.lon) }))
@@ -74,6 +65,25 @@ export async function nominatimSearch(query, limit = 5) {
       seen.add(r.label);
       return true;
     });
+};
+
+export async function nominatimSearch(query, limit = 5) {
+  const q = String(query || '').trim();
+  if (q.length < 3) return [];
+  // Bias every search to the demo service area (Mathura/Vrindavan) so "GLA University" never
+  // resolves to a similarly named place in another country.
+  const viewbox = '77.2,27.2,78.1,27.9';
+  const base = { q, addressdetails: '1', dedupe: '1', limit: String(limit), viewbox, bounded: '0' };
+  const local = await rateLimitedFetch(
+    `${nominatimBase()}/search?${nominatimParams({ ...base, countrycodes: 'in' }).toString()}`
+  );
+  const results = toNominatimResults(local);
+  if (results.length) return results;
+  // Strict fallback: only places inside the same map view, then Photon (handled by searchPlaces).
+  const bounded = await rateLimitedFetch(
+    `${nominatimBase()}/search?${nominatimParams({ ...base, countrycodes: 'in', bounded: '1' }).toString()}`
+  );
+  return toNominatimResults(bounded);
 }
 
 /** Nominatim reverse geocoding -> display label (never throws). */

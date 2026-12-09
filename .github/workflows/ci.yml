@@ -19,6 +19,8 @@ jobs:
       SERVE_CLIENT: "true"
       CLIENT_URL: http://localhost:5050
       SIMULATOR_ENABLED: "true"
+      # The deterministic smoke/race scripts need exactly one free captain, so the demo fleet is off in CI.
+      AUTO_SIMULATOR: "false"
 
     steps:
       - uses: actions/checkout@v4

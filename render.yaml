@@ -55,6 +55,12 @@ services:
         value: "25000"
       - key: SIMULATOR_ENABLED
         value: "true"
+      - key: AUTO_SIMULATOR
+        value: "true" # keeps demo captains online/moving and auto-completes rides without an external process
+      - key: AUTO_SIMULATOR_COUNT
+        value: "18"
+      - key: AUTO_SIMULATOR_SPEED_MPS
+        value: "20"
       - key: GPS_FLUSH_MS
         value: "20000"
       - key: ADMIN_LIVE_MS

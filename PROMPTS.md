@@ -101,3 +101,33 @@ important prompts in the order they were used (credentials and the Mongo URI are
 > Use the git identity already configured on this machine. Never set or change user.name or user.email,
 > never author commits as anyone else, never add Co-authored-by trailers. Conventional commit messages,
 > one commit per working step, push often.
+
+## 17. Design overhaul prompt
+> Redesign the whole frontend to look like a real Rapido-style ride-hailing app. Build a design system
+> (Inter variable font, brand yellow #FFD400 / ink #0C0C0C tokens, rounded cards, soft shadows) with a
+> shared UI kit (Button, Card, Badge, Field, Segmented, Sheet, Modal, StatCard, AvatarMenu), an app shell
+> with a sticky header, account menu with Log out, desktop sidebar and mobile bottom tabs. Redesign
+> login/register, rider home/estimate/active-ride/history/wallet, captain home/active-ride/onboarding/
+> earnings and the admin ops console. Keep every existing behaviour and make it look great at 360 px and
+> 1920 px.
+
+## 18. Parallel page redesign prompts
+> Split the redesign into three parallel slices: (a) rider Estimate/ActiveRide/History/Wallet,
+> (b) captain Home/ActiveRide/Onboarding/Earnings, (c) admin Console + LiveMap/Kpis/SettingsForm/
+> Approvals. Each slice may only edit its own app folder, must import the shared UI kit read-only, must
+> keep all socket/API/state logic, and must verify with a production Vite build before reporting.
+
+## 19. "Captains never show / no rider found" fix
+> The demo fleet must never be empty: add a built-in `AUTO_SIMULATOR` service that keeps 18 seeded
+> captains online and roaming inside the service area, accepts pending offers through the real dispatch
+> transaction, drives the ride to the pickup, starts it with the cached OTP and completes it while
+> emitting `ride:location` to the rider. Also make the nearby endpoint count fresh DB positions before
+> the first GPS flush, bias Nominatim searches to the Mathura viewbox, allow the Photon fallback in the
+> CSP, and add one-tap popular places so every demo address resolves.
+
+## 20. Map 403 / alignment fix
+> The map shows a 403 "Access blocked" tile from tile.openstreetmap.org and sits under the sheet.
+> Switch the default to a clean keyless tile server (OSM Germany), keep free OSM-France fallbacks that
+> rotate automatically on tile errors, show a retry notice only when every provider fails, and fix the
+> layout so the map exactly fills the space between the app bar and the mobile bottom tabs with the
+> attribution visible.

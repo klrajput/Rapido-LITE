@@ -20,6 +20,7 @@ const schema = z.object({
   SERVICE_CENTER: z.string().default('27.4924,77.6737'),
   SERVICE_RADIUS_M: z.coerce.number().default(25000),
   SIMULATOR_ENABLED: z.string().default('false'),
+  AUTO_SIMULATOR: z.string().optional(),
   GPS_FLUSH_MS: z.coerce.number().default(20000),
   ADMIN_LIVE_MS: z.coerce.number().default(2000),
   SERVE_CLIENT: z.string().default('true'),
@@ -39,6 +40,10 @@ export const config = {
   ...e,
   isProd: e.NODE_ENV === 'production',
   simulatorEnabled: String(e.SIMULATOR_ENABLED).toLowerCase() === 'true',
+  autoSimulator:
+    (e.AUTO_SIMULATOR !== undefined
+      ? String(e.AUTO_SIMULATOR).toLowerCase() === 'true'
+      : String(e.SIMULATOR_ENABLED).toLowerCase() === 'true') && e.NODE_ENV !== 'test',
   serveClient: String(e.SERVE_CLIENT).toLowerCase() !== 'false',
   seedOnBoot: String(e.SEED_ON_BOOT).toLowerCase() === 'true',
   serviceCenter: { lat: Number.isFinite(lat) ? lat : 27.4924, lng: Number.isFinite(lng) ? lng : 77.6737 },

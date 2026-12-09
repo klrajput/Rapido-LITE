@@ -33,6 +33,14 @@ import useRide from '../../store/ride.js';
 const RECENT_KEY = 'rapido_recent_places';
 const ROUTE_KEY = 'rapido_last_route';
 const ACTIVE_STATUSES = ['REQUESTED', 'ACCEPTED', 'ARRIVED', 'STARTED'];
+// Demo shortcuts with known coordinates so every demo address works instantly and stays local.
+const POPULAR_PLACES = [
+  { label: 'GLA University', address: 'GLA University, Mathura', lat: 27.4924, lng: 77.6737 },
+  { label: 'Mathura Junction', address: 'Mathura Junction, Mathura', lat: 27.503, lng: 77.681 },
+  { label: 'Vrindavan Bus Stand', address: 'Vrindavan Bus Stand', lat: 27.58, lng: 77.7 },
+  { label: 'Mathura Cantt', address: 'Mathura Cantt', lat: 27.5, lng: 77.67 },
+  { label: 'Chatikara', address: 'Chatikara, Mathura', lat: 27.525, lng: 77.685 },
+];
 
 const readRecent = () => {
   try {
@@ -222,6 +230,10 @@ export default function Home() {
     sessionStorage.removeItem(ROUTE_KEY);
   };
 
+  const selectPopular = (place) => {
+    chooseDrop({ lat: place.lat, lng: place.lng, label: place.address });
+  };
+
   const seeEstimate = () => {
     if (!pickup) return toast.error('Pickup location missing — tap the locate button');
     if (!drop) return toast.error('Choose a destination first');
@@ -394,6 +406,27 @@ export default function Home() {
                 <button type="button" onClick={() => setEditing(null)} className="mt-2 text-[11px] font-semibold text-ink-muted">
                   Cancel
                 </button>
+              </div>
+            ) : null}
+
+            {!editing ? (
+              <div>
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">
+                  <Flame size={12} /> Popular in Mathura
+                </p>
+                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+                  {POPULAR_PLACES.map((place) => (
+                    <button
+                      key={place.label}
+                      type="button"
+                      onClick={() => selectPopular(place)}
+                      className="chip shrink-0 whitespace-nowrap"
+                    >
+                      <MapPin size={12} className="text-danger" />
+                      {place.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : null}
 
