@@ -1,5 +1,25 @@
 # Deployment runbook
 
+## Verified in this repo (production image, not just dev)
+
+![Production single-service admin console](../docs/screenshots/production-admin.png)
+
+The Docker image was built and run with the compose stack (`docker compose up -d --build`), then:
+
+- `GET /health` -> `{"success":true,"data":{"status":"ok","env":"production"}}`
+- `GET /` and SPA deep links (`/admin`, `/rider/history`, `/login`) -> `200` with the built React app
+- `GET /api/v1/...` and Socket.io through the same origin worked in a real browser (headless Chrome screenshot above)
+- `scripts/smoke.sh` -> **SMOKE PASSED** against `http://localhost:8080`
+- `scripts/race.js` -> **RACE PASS** (exactly one ride accepted)
+- 20-captain simulator connected over Socket.io to the container and completed a ride end to end
+- `node --test server/test/` -> 5/5 (fare, surge, min-fare and the parallel-accept transaction)
+- GitHub Actions `CI` runs the same sequence on every push (green badge: `README.md`)
+
+The only thing not done *from this machine* is publishing to the public internet, because that needs an
+account credential (Render) and outbound MongoDB port 27017 for Atlas seeding. Both have a one-click /
+CI path below.
+
+
 This document is the operational version of `docs/DEPLOYMENT_PLAN.md`. It covers three supported
 deployment shapes, the environment variables, the seed step (including the network workaround), the
 post-deploy checklist and troubleshooting.
