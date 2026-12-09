@@ -43,7 +43,12 @@ export const config = {
   seedOnBoot: String(e.SEED_ON_BOOT).toLowerCase() === 'true',
   serviceCenter: { lat: Number.isFinite(lat) ? lat : 27.4924, lng: Number.isFinite(lng) ? lng : 77.6737 },
   jwt: { secret: e.JWT_SECRET, expiresIn: e.JWT_EXPIRES_IN },
-  clientUrls: e.CLIENT_URL.split(',').map((u) => u.trim()).filter(Boolean),
+  // CLIENT_URL plus the platform-provided public URL (Render sets RENDER_EXTERNAL_URL), so a
+  // same-origin single-service deploy never needs CORS configuration by hand.
+  clientUrls: [
+    ...e.CLIENT_URL.split(',').map((u) => u.trim()).filter(Boolean),
+    String(process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, ''),
+  ].filter(Boolean),
 };
 
 export default config;
