@@ -241,6 +241,15 @@ workflow. Full runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 | `.github/workflows/seed-atlas.yml` | seeds Atlas from a GitHub runner (workaround for networks that block outbound MongoDB port 27017) |
 | `client/vercel.json` | optional split deploy: static SPA with an `/index.html` rewrite |
 
+### One-click cloud deploy
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Kartikm-hub/rapido-lite)
+
+The blueprint asks for `MONGO_URI` (Atlas) and `CLIENT_URL` (the Render URL) and generates
+`JWT_SECRET`. Seed Atlas once with the **Seed Atlas database** workflow, then the live URL serves the
+SPA, `/api/v1`, Socket.io and `/health`. Optional auto-deploy: put a Render deploy hook in the
+`RENDER_DEPLOY_HOOK_URL` repository secret and `.github/workflows/deploy.yml` triggers it on every push.
+
 ### Quick deploy
 
 ```bash

@@ -1,0 +1,23 @@
+name: Deploy (Render)
+
+# Optional auto-deploy. Render can also auto-deploy from the blueprint (autoDeploy: true).
+# Setup once: Render service -> Settings -> Deploy Hook -> copy the URL into the repository secret
+# RENDER_DEPLOY_HOOK_URL. Without that secret this workflow is a no-op, so pushes stay green.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  trigger-render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL is not set - skipping the Render deploy (see render.yaml / docs/DEPLOY.md)."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" -o /dev/null -w "render deploy triggered: HTTP %{http_code}\n"
