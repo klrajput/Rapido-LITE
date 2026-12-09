@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Search, X } from 'lucide-react';
-import { GOOGLE_MAPS_ENABLED } from '../lib/mapConfig.js';
+import { GOOGLE_MAPS_ENABLED, MAPS } from '../lib/mapConfig.js';
 import { loadGoogleMaps } from './google/googleLoader.js';
 
 const PHOTON_API = 'https://photon.komoot.io/api/';
@@ -44,6 +44,50 @@ async function photonReverse(lat, lng) {
   return featureLabel(f);
 }
 
+/* -------------------------------------------------------------------- Nominatim ---- */
+
+/** Nominatim usage policy: identify the app (email), 1 request/second, cache, no bulk geocoding. */
+const nominatimBase = () => MAPS.geocoderUrl || 'https://nominatim.openstreetmap.org';
+
+function nominatimParams(extra = {}) {
+  const params = new URLSearchParams({ format: 'jsonv2', 'accept-language': 'en', ...extra });
+  if (MAPS.geocoderEmail) params.set('email', MAPS.geocoderEmail);
+  return params;
+}
+
+/** Nominatim forward search (OpenStreetMap's own geocoder) -> [{label,lat,lng}]. */
+export async function nominatimSearch(query, limit = 5) {
+  const q = String(query || '').trim();
+  if (q.length < 3) return [];
+  const params = nominatimParams({
+    q,
+    addressdetails: '1',
+    limit: String(limit),
+    countrycodes: 'in',
+  });
+  const json = await rateLimitedFetch(`${nominatimBase()}/search?${params.toString()}`);
+  const seen = new Set();
+  return (Array.isArray(json) ? json : [])
+    .map((r) => ({ label: r.display_name, lat: Number(r.lat), lng: Number(r.lon) }))
+    .filter((r) => {
+      if (!r.label || !Number.isFinite(r.lat) || !Number.isFinite(r.lng) || seen.has(r.label)) return false;
+      seen.add(r.label);
+      return true;
+    });
+}
+
+/** Nominatim reverse geocoding -> display label (never throws). */
+async function nominatimReverse(lat, lng) {
+  const params = nominatimParams({
+    lat: String(lat),
+    lon: String(lng),
+    zoom: '18',
+    addressdetails: '1',
+  });
+  const json = await rateLimitedFetch(`${nominatimBase()}/reverse?${params.toString()}`);
+  return json?.display_name || '';
+}
+
 /* ------------------------------------------------------------------- Google Maps ---- */
 
 let googleGeocodeFailed = false;
@@ -79,10 +123,16 @@ export async function googleSearch(query, limit = 5) {
   }
 }
 
-/** Provider-aware forward search used by the input. */
+/** Provider-aware forward search used by the input (Nominatim by default). */
 export async function searchPlaces(query, limit = 5) {
   if (GOOGLE_MAPS_ENABLED) return googleSearch(query, limit);
-  return photonSearch(query, limit);
+  if (MAPS.geocoder === 'photon') return photonSearch(query, limit);
+  try {
+    const items = await nominatimSearch(query, limit);
+    return items.length ? items : photonSearch(query, limit);
+  } catch {
+    return photonSearch(query, limit);
+  }
 }
 
 /** Provider-aware reverse geocoding for dragged pins -> {label,lat,lng} (never throws). */
@@ -98,6 +148,14 @@ export async function reverseGeocode(lat, lng) {
       } catch {
         /* fall through to Photon */
       }
+    }
+  }
+  if (MAPS.geocoder !== 'photon') {
+    try {
+      const label = await nominatimReverse(lat, lng);
+      if (label) return { label, lat, lng };
+    } catch {
+      /* fall through to Photon */
     }
   }
   try {
@@ -231,6 +289,10 @@ export default function SearchBox({
               </li>
             ))
           )}
+          <li className="border-t border-neutral-100 px-3 py-1.5 text-[10px] text-neutral-400">
+            Search © OpenStreetMap contributors
+            {MAPS.geocoder === 'nominatim' ? ' · Nominatim' : MAPS.geocoder === 'photon' ? ' · Photon' : ''}
+          </li>
         </ul>
       ) : null}
     </div>

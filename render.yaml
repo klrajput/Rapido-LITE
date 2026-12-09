@@ -18,10 +18,19 @@ services:
         value: "true"
       - key: SEED_ON_BOOT
         value: "true" # seeds Atlas on first boot only (1 admin / 5 riders / 25 captains / 30 rides)
+      # Free/open-source map stack: Leaflet + OSM tiles + Nominatim geocoding + OSRM routing.
       - key: MAP_PROVIDER
-        value: auto # auto = Google Maps when GOOGLE_MAPS_API_KEY is set, else Leaflet + OpenStreetMap
+        value: osm
+      - key: MAP_TILES_URL
+        value: https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
+      - key: GEOCODER
+        value: nominatim
+      - key: NOMINATIM_URL
+        value: https://nominatim.openstreetmap.org
+      - key: GEOCODER_EMAIL
+        sync: false # optional contact email for the Nominatim usage policy
       - key: GOOGLE_MAPS_API_KEY
-        sync: false # Google Maps JavaScript API + Geocoding API key (restrict by HTTP referrer)
+        sync: false # optional only; the app defaults to the free OSM stack
       - key: GOOGLE_MAPS_MAP_ID
         sync: false
       - key: MONGO_URI

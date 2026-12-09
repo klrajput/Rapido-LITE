@@ -180,24 +180,36 @@ Client build-time variables (only for a split deployment; the single-service bui
 
 Simulator variables (run from a laptop, not inside the deploy): `API_URL`, `COUNT`, `ACCEPT_P`.
 
-## Google Maps (optional, runtime switch)
+## Mapping stack (free / open source)
 
-The deployed app defaults to Leaflet + OpenStreetMap, which needs no key. To switch the live site to
-Google Maps **without rebuilding the client**:
+No paid keys are needed. The deployed app uses:
 
-1. Google Cloud Console → create/select a project → **Billing** must be enabled (Maps Platform requires it).
-2. **APIs & Services → Library** → enable **Maps JavaScript API** and **Geocoding API**.
-3. **Credentials → Create credentials → API key** → edit it → *Application restrictions*: HTTP referrers:
-   `https://rapido-lite.onrender.com/*`, `http://localhost:*/*` (add your custom domain if any).
-   *API restrictions*: the two APIs above.
-4. Set the env var on Render: `GOOGLE_MAPS_API_KEY=<key>` (dashboard → Environment, or the Render API),
-   keep `MAP_PROVIDER=auto` (default). Redeploy/restart the service.
-5. Verify: `curl -s https://rapido-lite.onrender.com/config.js` should show the key, and the browser
-   map renders Google tiles (attribution "Google"). If the key is rejected, the UI logs a warning and
-   falls back to OpenStreetMap instead of breaking.
+- **Leaflet** + **OpenStreetMap** raster tiles in the browser (`MAP_TILES_URL`)
+- **Nominatim** for address search and reverse geocoding (`GEOCODER=nominatim`, `NOMINATIM_URL`)
+- **OSRM** for routes/distance/ETA — called from the **server**, cached 5 minutes per rounded coordinate
+  pair, with a haversine ×1.3 fallback when OSRM is down (`OSRM_URL`)
+- **Socket.io** for live captain movement (`captain:location` → `ride:location`, throttled to 2 s)
 
-Local Docker: `GOOGLE_MAPS_API_KEY=… docker compose up -d api`; local Vite dev: put
-`VITE_GOOGLE_MAPS_API_KEY=…` and `VITE_MAP_PROVIDER=auto` in `client/.env`.
+Config is runtime (`GET /config.js`), so changing any of these needs only a restart, not a rebuild:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MAP_PROVIDER` | `osm` | `osm` or optional `google` |
+| `MAP_TILES_URL` | OSM standard tiles | point at any OSM-compatible tile server |
+| `GEOCODER` | `nominatim` | or `photon` |
+| `NOMINATIM_URL` | `https://nominatim.openstreetmap.org` | self-hosted Nominatim allowed |
+| `GEOCODER_EMAIL` | empty | optional contact email for the Nominatim policy |
+| `OSRM_URL` | `https://router.project-osrm.org` | routing backend |
+
+Public-service etiquette implemented in the client/server: 600 ms search debounce, per-query cache,
+≤1 geocoder request/second shared by search + reverse geocoding, 5-minute OSRM route cache, no bulk
+geocoding, visible OpenStreetMap/Nominatim attribution, and GPS pings never written per-event (the live
+map sits in an in-memory Map flushed to MongoDB every 20 s).
+
+Verify: `curl -s https://rapido-lite.onrender.com/config.js` shows the effective provider, tile URL and
+geocoder. Optional Google Maps: set `MAP_PROVIDER=google` + `GOOGLE_MAPS_API_KEY` (Maps JavaScript API +
+Geocoding API, HTTP-referrer restricted); if the key is rejected the UI automatically falls back to the
+free OSM stack.
 
 ## Optional split deployment (Vercel frontend + API elsewhere)
 

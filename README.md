@@ -248,7 +248,7 @@ runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 | Render service | `srv-dccj0vvlot8c73d36ev0` ([dashboard](https://dashboard.render.com/web/srv-dccj0vvlot8c73d36ev0)) |
 | Runtime | Docker (`Dockerfile`) — one origin serves SPA + REST + Socket.io |
 | Database | MongoDB Atlas replica set (`rapido-lite` database) |
-| Map | Google Maps when `GOOGLE_MAPS_API_KEY` is set at runtime, otherwise Leaflet + OpenStreetMap (switchable with `MAP_PROVIDER`) |
+| Map | Leaflet + OpenStreetMap tiles + Nominatim search + OSRM routes (free, no keys); runtime-configurable with `MAP_PROVIDER`, `MAP_TILES_URL`, `GEOCODER`, `OSRM_URL` |
 | Secrets | Render env vars (`MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, …); GitHub secrets `RENDER_API_KEY`, `RENDER_SERVICE_ID`, `MONGO_URI` |
 | Auto-deploy | `.github/workflows/deploy.yml` triggers a Render deploy on every push to `main` |
 | Database reset | `.github/workflows/seed-atlas.yml` (Actions → Seed Atlas database → `seed`) |
@@ -270,22 +270,35 @@ runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 Deployment artifacts in the repo: `Dockerfile`, `docker-compose.yml`, `render.yaml`, `.dockerignore`,
 `.github/workflows/{ci,deploy,seed-atlas}.yml`, `server/scripts/seed-core.js` + `SEED_ON_BOOT`.
 
-### Map provider (Google Maps / OpenStreetMap)
+### Mapping stack (free / open source — no API keys)
 
-The map is provider-agnostic: **Google Maps** when a key is configured, **Leaflet + OpenStreetMap**
-otherwise. The configuration is runtime (`GET /config.js`), so activating Google Maps needs **no client
-rebuild** — just set these env vars on Render and redeploy:
+The live app runs entirely on free/open data and services:
 
-| Variable | Example | Notes |
+| Layer | Service | Notes |
 |---|---|---|
-| `GOOGLE_MAPS_API_KEY` | `AIza…` | enable **Maps JavaScript API** + **Geocoding API**; restrict the key by HTTP referrer to `https://rapido-lite.onrender.com/*` (and `http://localhost:*/*` for dev) |
-| `MAP_PROVIDER` | `auto` | `auto` = Google when a key exists, else OSM; `google`/`leaflet` force one |
-| `GOOGLE_MAPS_MAP_ID` | optional | vector map id, leave empty for raster |
+| Browser map | **Leaflet** (react-leaflet) | no key, works on any OSM-compatible tile server |
+| Map tiles | **OpenStreetMap** raster tiles | attribution shown on the map; swap with `MAP_TILES_URL` |
+| Address search / reverse geocode | **Nominatim** (`nominatim.openstreetmap.org`) | OSM's official geocoder |
+| Routes, distance, ETA | **OSRM** (`router.project-osrm.org`) | called **server-side only**, 5-minute cache by rounded coords + haversine ×1.3 fallback |
+| Live captain positions | **Socket.io** (`captain:location` → `ride:location` throttled 2 s) | GPS pings stay in memory, flushed to Mongo only every 20 s |
 
-Both implementations share the same UI: draggable pickup/drop pins, gliding captain marker, route
-polyline, geohash6 nearby dots, rate-limited search and reverse geocoding (Google Geocoder in Google
-mode, Photon in OSM mode). If the key is invalid/unauthorised the map falls back to OpenStreetMap
-automatically instead of breaking the app.
+Everything is runtime-configurable (served by `GET /config.js`, so no client rebuild):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MAP_PROVIDER` | `osm` | `osm` (free stack) or `google` (opt-in, needs a key) |
+| `MAP_TILES_URL` | `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` | any OSM-compatible tile server |
+| `GEOCODER` | `nominatim` | `nominatim` (default) or `photon` |
+| `NOMINATIM_URL` | `https://nominatim.openstreetmap.org` | self-hosted Nominatim works too |
+| `GEOCODER_EMAIL` | empty | optional contact email, recommended by the Nominatim policy |
+| `OSRM_URL` | `https://router.project-osrm.org` | routing server |
+
+**Usage-policy compliance (public OSM services):** search is debounced (600 ms), cached per query,
+hard-limited to ≤1 request/second and reverse geocoding shares the same limiter; routes are cached
+server-side for 5 minutes and fall back to an offline haversine estimate; no bulk geocoding, no
+prefetching, and Nominatim/OSM attribution is visible in the UI. There are **no paid API keys** and no
+Google dependency — Google Maps remains an optional, disabled-by-default provider
+(`MAP_PROVIDER=google` + `GOOGLE_MAPS_API_KEY`) with automatic OpenStreetMap fallback if the key fails.
 
 ### Redeploy / rollback
 

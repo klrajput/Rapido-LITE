@@ -57,9 +57,11 @@ services:
       SIMULATOR_ENABLED: "true"
       GPS_FLUSH_MS: "20000"
       ADMIN_LIVE_MS: "2000"
-      MAP_PROVIDER: ${MAP_PROVIDER:-auto}
-      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
-      GOOGLE_MAPS_MAP_ID: ${GOOGLE_MAPS_MAP_ID:-}
+      MAP_PROVIDER: ${MAP_PROVIDER:-osm}
+      MAP_TILES_URL: ${MAP_TILES_URL:-https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png}
+      GEOCODER: ${GEOCODER:-nominatim}
+      NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org}
+      GEOCODER_EMAIL: ${GEOCODER_EMAIL:-}
     ports:
       - "8080:5050"
     healthcheck:

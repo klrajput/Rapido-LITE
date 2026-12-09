@@ -72,8 +72,8 @@ function LeafletBaseMap({ center, zoom, bounds, onReady, children, className, in
         className={className}
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution={`${MAPS.tileAttribution} · Search: ${MAPS.geocoder === 'nominatim' ? 'Nominatim' : 'Photon'}`}
+          url={MAPS.tileUrl}
         />
         <MapBridge center={center} zoom={zoom} bounds={bounds} onReady={onReady} />
         {children}

@@ -23,20 +23,54 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
-// Map provider is a runtime setting: a Google Maps key can be added on Render without rebuilding
-// the SPA, because the browser reads /config.js (served below) before the app bundle.
-const MAP_PROVIDER_PREF = String(process.env.MAP_PROVIDER || 'auto').toLowerCase();
+// ---------------------------------------------------------------------------------------------
+// Mapping stack (free / open source, no paid keys):
+//   Leaflet + OpenStreetMap tiles in the browser, Nominatim for address search + reverse geocoding,
+//   OSRM (server-side, cached) for routes / distance / ETA, Socket.io for live captain positions.
+// Everything here is runtime configuration served by GET /config.js, so nothing needs a rebuild.
+// Optional: Google Maps can be enabled with GOOGLE_MAPS_API_KEY (MAP_PROVIDER=auto|google).
+// ---------------------------------------------------------------------------------------------
+const MAP_PROVIDER_PREF = String(process.env.MAP_PROVIDER || 'osm').toLowerCase(); // osm | google | auto
+const MAP_TILES_URL = String(
+  process.env.MAP_TILES_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+);
+const GEOCODER = String(process.env.GEOCODER || 'nominatim').toLowerCase(); // nominatim | photon
+const GEOCODER_URL = String(process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org').replace(/\/+$/, '');
+const GEOCODER_EMAIL = String(process.env.GEOCODER_EMAIL || '');
 const GOOGLE_MAPS_API_KEY = String(process.env.GOOGLE_MAPS_API_KEY || '');
 const GOOGLE_MAPS_MAP_ID = String(process.env.GOOGLE_MAPS_MAP_ID || '');
-const googleMapsEnabled = !!GOOGLE_MAPS_API_KEY && MAP_PROVIDER_PREF !== 'leaflet';
+
+const googlePreferred = MAP_PROVIDER_PREF === 'google' || (MAP_PROVIDER_PREF === 'auto' && !!GOOGLE_MAPS_API_KEY);
+const googleMapsEnabled = googlePreferred && !!GOOGLE_MAPS_API_KEY;
+const effectiveProvider = googleMapsEnabled ? 'google' : 'osm';
+const effectiveGeocoder = effectiveProvider === 'google' ? 'google' : GEOCODER === 'photon' ? 'photon' : 'nominatim';
+
+function hostFromUrl(template) {
+  try {
+    const url = new URL(
+      String(template).replace('{s}', 'a').replace('{z}', '0').replace('{x}', '0').replace('{y}', '0')
+    );
+    return url.hostname;
+  } catch {
+    return null;
+  }
+}
+function hostAllowlist(hostname) {
+  if (!hostname) return [];
+  const allow = [`https://${hostname}`];
+  const parts = hostname.split('.');
+  if (parts.length > 2) allow.push(`https://*.${parts.slice(1).join('.')}`);
+  return allow;
+}
+const tileHosts = hostAllowlist(hostFromUrl(MAP_TILES_URL));
+const geocoderHosts = hostAllowlist(hostFromUrl(GEOCODER_URL));
 
 const cspDirectives = {
   'img-src': [
     "'self'",
     'data:',
     'blob:',
-    'https://*.tile.openstreetmap.org',
-    'https://tile.openstreetmap.org',
+    ...tileHosts,
     ...(googleMapsEnabled
       ? ['https://*.googleapis.com', 'https://*.gstatic.com', 'https://*.google.com', 'https://*.ggpht.com']
       : []),
@@ -45,8 +79,8 @@ const cspDirectives = {
     "'self'",
     'ws:',
     'wss:',
-    'https://photon.komoot.io',
-    'https://*.tile.openstreetmap.org',
+    ...(effectiveGeocoder === 'nominatim' ? geocoderHosts : []),
+    ...(effectiveGeocoder === 'photon' ? ['https://photon.komoot.io'] : []),
     ...(googleMapsEnabled ? ['https://*.googleapis.com', 'https://*.google.com', 'blob:'] : []),
   ],
   'script-src': [
@@ -66,13 +100,18 @@ app.use(
   })
 );
 
-/** Runtime map configuration for the SPA (no rebuild needed to switch map providers). */
+/** Runtime map configuration for the SPA (no rebuild needed to change provider / tile server). */
 app.get('/config.js', (_req, res) => {
   res.type('application/javascript');
   res.set('Cache-Control', 'no-store');
   res.send(
     `window.__RAPIDO_CONFIG__ = ${JSON.stringify({
-      mapProvider: MAP_PROVIDER_PREF,
+      mapProvider: effectiveProvider,
+      tileUrl: MAP_TILES_URL,
+      tileAttribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      geocoder: effectiveGeocoder,
+      geocoderUrl: GEOCODER_URL,
+      geocoderEmail: GEOCODER_EMAIL,
       googleMapsApiKey: googleMapsEnabled ? GOOGLE_MAPS_API_KEY : '',
       googleMapsMapId: GOOGLE_MAPS_MAP_ID,
     })};`
