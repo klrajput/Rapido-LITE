@@ -86,7 +86,7 @@ export async function seedDatabase() {
   const captains = [];
   for (let i = 1; i <= 25; i += 1) {
     const approved = i <= 20;
-    const pos = jitter(5);
+    const pos = jitter(2.2); // keep every captain inside the 2/4/6 km dispatch rings
     const user = await User.create({
       name: ['Ravi', 'Imran', 'Kiran', 'Deepak', 'Sunil', 'Manoj', 'Vikas', 'Arjun', 'Suresh', 'Rahul'][
         (i - 1) % 10

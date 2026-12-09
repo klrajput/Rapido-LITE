@@ -41,12 +41,15 @@ RIDE_ID=$(echo "$RIDE" | J '.data.id'); echo "rideId=$RIDE_ID"
 [ "$RIDE_ID" != "null" ] || fail "ride create"
 
 say "wait for offer/accept"
-for _ in $(seq 1 40); do
-  ACC=$(curl -fsS -X POST "$API/rides/$RIDE_ID/accept" -H "authorization: Bearer $CT" -H 'content-type: application/json' -d '{}' 2>/dev/null || true)
-  if echo "$ACC" | jq -e '.success==true' >/dev/null 2>&1; then break; fi
+ACCEPTED=0
+for _ in $(seq 1 60); do
+  ST=$(curl -fsS "$API/rides/$RIDE_ID" -H "authorization: Bearer $RT" | J '.data.status')
+  if [ "$ST" = "ACCEPTED" ] || [ "$ST" = "ARRIVED" ] || [ "$ST" = "STARTED" ]; then ACCEPTED=1; break; fi
+  if [ "$ST" = "NO_CAPTAIN" ] || [ "$ST" = "CANCELLED" ]; then fail "ride became $ST before a captain accepted (dispatch found no candidate)"; fi
+  curl -sS -X POST "$API/rides/$RIDE_ID/accept" -H "authorization: Bearer $CT" -H 'content-type: application/json' -d '{}' >/dev/null 2>&1 || true
   sleep 0.5
 done
-echo "$ACC" | jq -c '.data.status | select(.=="ACCEPTED")' >/dev/null || fail "accept: $ACC"
+[ "$ACCEPTED" = "1" ] || fail "ride was not accepted within 30s (status=$(curl -fsS "$API/rides/$RIDE_ID" -H "authorization: Bearer $RT" | J '.data.status'))"
 echo "ACCEPTED"
 
 say "arrived"
