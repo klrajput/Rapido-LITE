@@ -23,6 +23,7 @@ const schema = z.object({
   GPS_FLUSH_MS: z.coerce.number().default(20000),
   ADMIN_LIVE_MS: z.coerce.number().default(2000),
   SERVE_CLIENT: z.string().default('true'),
+  SEED_ON_BOOT: z.string().default('false'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -39,6 +40,7 @@ export const config = {
   isProd: e.NODE_ENV === 'production',
   simulatorEnabled: String(e.SIMULATOR_ENABLED).toLowerCase() === 'true',
   serveClient: String(e.SERVE_CLIENT).toLowerCase() !== 'false',
+  seedOnBoot: String(e.SEED_ON_BOOT).toLowerCase() === 'true',
   serviceCenter: { lat: Number.isFinite(lat) ? lat : 27.4924, lng: Number.isFinite(lng) ? lng : 77.6737 },
   jwt: { secret: e.JWT_SECRET, expiresIn: e.JWT_EXPIRES_IN },
   clientUrls: e.CLIENT_URL.split(',').map((u) => u.trim()).filter(Boolean),

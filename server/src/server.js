@@ -9,6 +9,21 @@ async function main() {
   // eslint-disable-next-line no-console
   console.log(`[db] connected to ${String(config.MONGO_URI).split('@')[1]?.split('/')[0] || 'mongo'}`);
 
+  // First-boot demo seeding (Render/Atlas): only when the database is completely empty.
+  if (config.seedOnBoot) {
+    const { User } = await import('./models/User.js');
+    const existing = await User.countDocuments();
+    if (existing === 0) {
+      const { seedDatabase } = await import('../scripts/seed-core.js');
+      const counts = await seedDatabase();
+      // eslint-disable-next-line no-console
+      console.log('[seed:boot] database was empty, seeded:', counts);
+    } else {
+      // eslint-disable-next-line no-console
+      console.log(`[seed:boot] database already has ${existing} users, skipping seed`);
+    }
+  }
+
   const server = http.createServer(app);
   initSocket(server);
 

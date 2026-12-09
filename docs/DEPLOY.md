@@ -71,7 +71,9 @@ Manual path (same result): **New → Web Service** → repo → Runtime **Docker
 
 ### A3. Seed Atlas
 
-The database must be seeded once. Any machine/CI job that can reach Atlas on port 27017 works:
+**Easiest path:** the blueprint sets `SEED_ON_BOOT=true`, so the app seeds Atlas itself on its first boot
+(only when the database is empty). Watch the service logs for `[seed:boot] database was empty, seeded:`.
+The GitHub workflow below is the manual alternative. Any machine/CI job that can reach Atlas on port 27017 works:
 
 ```bash
 MONGO_URI='mongodb+srv://…/rapido-lite?retryWrites=true&w=majority' \
@@ -139,6 +141,7 @@ npm run simulate                                          # optional
 | `JWT_EXPIRES_IN` | no | `7d` | |
 | `CLIENT_URL` | recommended | `https://<service>.onrender.com` | exact origin(s), comma-separated, no trailing slash; only needed for a split SPA/API deploy (same-origin single service does not need CORS) |
 | `SERVE_CLIENT` | no | `true` | `false` disables SPA serving (API-only deployment) |
+| `SEED_ON_BOOT` | demo | `true` on Render | seeds the demo database automatically **only when it is empty** (written by the app itself, so no 27017 egress from your laptop is needed) |
 | `OSRM_URL` | no | `https://router.project-osrm.org` | routing backend, cached 5 min |
 | `OFFER_TIMEOUT_MS` | no | `15000` | per-captain offer window |
 | `DISPATCH_MAX_MS` | no | `180000` | after this a REQUESTED ride becomes NO_CAPTAIN |

@@ -16,6 +16,8 @@ services:
         value: production
       - key: SERVE_CLIENT
         value: "true"
+      - key: SEED_ON_BOOT
+        value: "true" # seeds Atlas on first boot only (1 admin / 5 riders / 25 captains / 30 rides)
       - key: MONGO_URI
         sync: false # Atlas URI, Network Access 0.0.0.0/0, database name rapido-lite
       - key: JWT_SECRET
