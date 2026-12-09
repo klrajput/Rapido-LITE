@@ -11,10 +11,16 @@ MongoDB Atlas-compatible replica set, React (Vite) + Tailwind frontend.
 | | |
 |---|---|
 | Repo | https://github.com/Kartikm-hub/rapido-lite |
+| **Live app (rider / captain / admin)** | **https://rapido-lite.onrender.com** |
+| Live health | https://rapido-lite.onrender.com/health |
+| Live API | https://rapido-lite.onrender.com/api/v1 |
+| Render dashboard | https://dashboard.render.com/web/srv-dccj0vvlot8c73d36ev0 |
 | Local frontend | http://localhost:5173 (`npm run dev:client`) |
 | Local API | http://localhost:5050/api/v1 (`npm run dev:server`) |
-| Live links | **Not deployed** — see [Deployment status](#deployment-status). Local setup is verified end to end. |
 | Video | **Not recorded** (see [Known limitations](#known-limitations)) |
+
+Live deployment: Render (Docker, Singapore, one instance) + MongoDB Atlas, seeded automatically on first
+boot. Test credentials work exactly as below on the live site.
 
 ## Team
 
@@ -123,9 +129,11 @@ MongoDB Atlas (replica set: transactions + 2dsphere)
 
 ## Screenshots
 
-| Rider home (360–390 px) | Captain home | Admin live map |
+| Live admin console (Render) | Live login (Render) | Local production image |
 |---|---|---|
-| ![Rider home](docs/screenshots/rider-home.png) | ![Captain home](docs/screenshots/captain-home.png) | ![Admin live map](docs/screenshots/admin-live.png) |
+| ![Live admin console](docs/screenshots/live-admin.png) | ![Live login](docs/screenshots/live-login.png) | ![Admin live map](docs/screenshots/production-admin.png) |
+
+More UI screens: [rider home](docs/screenshots/rider-home.png), [captain home](docs/screenshots/captain-home.png).
 
 ## Local setup
 
@@ -228,65 +236,60 @@ docs/DEPLOY.md     deployment runbook: Render+Atlas, Docker/VPS, split Vercel, t
 
 ## Deployment
 
-The repo is **deployment-ready**: one Docker image serves the built React SPA, `/api/v1` and Socket.io
-from a single origin, with a Render blueprint, a Docker Compose stack, a CI pipeline and a seed
-workflow. Full runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+**Live: https://rapido-lite.onrender.com** — Render (Docker, free plan, Singapore, one instance) +
+MongoDB Atlas. The app seeded Atlas itself on first boot (`SEED_ON_BOOT=true`), the CI/CD workflows are
+green, and the full acceptance flow was executed against the live URL (see evidence below). Full
+runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
-| Artifact | What it does |
+| Piece | Value |
 |---|---|
-| `Dockerfile` | multi-stage: build Vite client -> production-only server deps -> single Node image (`/health` healthcheck, non-root) |
-| `docker-compose.yml` | one command: MongoDB 7 replica set (transactions) + app on http://localhost:8080 |
-| `render.yaml` | Render blueprint: one Docker web service, health `/health`, generated `JWT_SECRET`, `autoDeploy` |
-| `.github/workflows/ci.yml` | installs, inits an rs0 Mongo service, runs server lint + unit/concurrency tests, builds the client, seeds, boots the production server, runs `scripts/smoke.sh` and `scripts/race.js` |
-| `.github/workflows/seed-atlas.yml` | seeds Atlas from a GitHub runner (workaround for networks that block outbound MongoDB port 27017) |
-| `client/vercel.json` | optional split deploy: static SPA with an `/index.html` rewrite |
+| Public URL / API / health | `https://rapido-lite.onrender.com` · `/api/v1` · `/health` |
+| Render service | `srv-dccj0vvlot8c73d36ev0` ([dashboard](https://dashboard.render.com/web/srv-dccj0vvlot8c73d36ev0)) |
+| Runtime | Docker (`Dockerfile`) — one origin serves SPA + REST + Socket.io |
+| Database | MongoDB Atlas replica set (`rapido-lite` database) |
+| Secrets | Render env vars (`MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, …); GitHub secrets `RENDER_API_KEY`, `RENDER_SERVICE_ID`, `MONGO_URI` |
+| Auto-deploy | `.github/workflows/deploy.yml` triggers a Render deploy on every push to `main` |
+| Database reset | `.github/workflows/seed-atlas.yml` (Actions → Seed Atlas database → `seed`) |
 
-### One-click cloud deploy
+### Verified on the live deployment
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Kartikm-hub/rapido-lite)
+- `GET /health` → `{"success":true,"data":{"status":"ok","env":"production"}}`
+- Login as the seeded admin, register a brand-new rider, load `/`, `/login`, `/admin` (screenshot above)
+- `scripts/smoke.sh` against `https://rapido-lite.onrender.com` → **SMOKE PASSED** (estimate → book →
+  socket offer → accept → arrived → OTP start → complete → 3 ledger rows → wallet → history → rating)
+- `scripts/race.js` against the live URL → **RACE PASS** (two simultaneous rides, one free captain,
+  exactly one `ACCEPTED`, the other `NO_CAPTAIN`/409)
+- 20-captain simulator connected over Socket.io to the live backend and completed a real ride
+  (booked 10:55, `STARTED` → `COMPLETED` in 78 s, fare finalised in paise)
+- Admin live map on the live site showed 25 captains (18 online / 2 on trip) updating every 2 s
 
-The blueprint asks for `MONGO_URI` (Atlas) and `CLIENT_URL` (the Render URL) and generates
-`JWT_SECRET`. Seed Atlas once with the **Seed Atlas database** workflow, then the live URL serves the
-SPA, `/api/v1`, Socket.io and `/health`. Optional auto-deploy: put a Render deploy hook in the
-`RENDER_DEPLOY_HOOK_URL` repository secret and `.github/workflows/deploy.yml` triggers it on every push.
+Deployment artifacts in the repo: `Dockerfile`, `docker-compose.yml`, `render.yaml`, `.dockerignore`,
+`.github/workflows/{ci,deploy,seed-atlas}.yml`, `server/scripts/seed-core.js` + `SEED_ON_BOOT`.
 
-### Quick deploy
+### Redeploy / rollback
 
 ```bash
-# Render + Atlas (exam plan): import render.yaml, set MONGO_URI + CLIENT_URL, then seed Atlas
-# (locally or via the "Seed Atlas database" workflow). Details: docs/DEPLOY.md#option-a.
+# deploy current main (also happens automatically on push via the deploy workflow)
+render deploys create <service-id> --wait      # Render CLI, or click Deploy in the dashboard
 
-# Any VPS / local box with Docker:
-cp .env.example .env            # set JWT_SECRET
-docker compose up -d --build
-docker compose exec api node server/scripts/seed.js
-# -> http://localhost:8080  (SPA + API + sockets, one origin)
+# clean demo data on the live database
+gh workflow run seed-atlas.yml -f confirm=seed
 
-# Local production demo without Docker:
-npm --prefix client run build && NODE_ENV=production npm start   # http://localhost:5050
+# rollback: Render dashboard -> Deploys -> pick a previous live deploy -> Redeploy
 ```
 
-### Why the public live link is not up from this build machine
-
-Verified blockers in this environment, not code problems:
-
-1. **Atlas egress blocked** — DNS resolves the cluster, but TCP/27017 times out from this network for
-   all three replica-set nodes (`ReplicaSetNoPrimary`), even with `0.0.0.0/0` in Atlas Network Access.
-   That is why seeding runs through the `seed-atlas.yml` GitHub workflow or any machine with 27017 open.
-2. **No Render credentials on the machine** — `render` CLI absent and no `RENDER_API_KEY`; the service
-   is created from `render.yaml` in the Render dashboard (one click + two env vars).
-3. **Vercel CLI is authenticated to a third-party account** (`vercel whoami` -> `dhruvbhadhotiya`), not
-   the repo owner, so the optional split frontend deploy was not pushed to that account.
-
-Everything else was verified locally in **production mode**: the single image serves the SPA at `/`,
-deep links (`/rider/history` -> 200), the JSON API, `/health`, and `scripts/smoke.sh`/`scripts/race.js`
-pass against it (`docs/DEPLOY.md` has the checklist).
+Local alternatives (unchanged): `docker compose up -d --build` for a one-command production stack, or
+`npm run build && NODE_ENV=production npm start` for a local single-service demo.
 
 ## Known limitations
 
-- Not deployed (reasons above) and no video recording; the README ships a verified local setup instead.
-- Offers, timers and live positions are in memory → exactly **one** server instance and a restart
-  re-arms pending offers from the DB but clears the live map until captains ping again.
+- The live backend runs on Render's free plan: it sleeps after ~15 minutes idle, so the first request
+  after a pause can take 30–60 s (hit `/health` before the demo). Uploaded licence files are on an
+  ephemeral filesystem.
+- No video recording.
+- Offers, timers and live positions are in memory → exactly **one** server instance (Render service is
+  pinned to 1); a restart re-arms pending offers from the DB but clears the live map until captains
+  ping again.
 - Surge uses a 5-minute in-memory request window, so it resets on restart; free-captain counts are
   cell-level estimates, not exact positions.
 - Address search and routing depend on public Photon/OSRM services; both have fallbacks (cached
@@ -317,5 +320,6 @@ pass against it (`docs/DEPLOY.md` has the checklist).
 | RATE-1 | PASS | one rating per side (409 on duplicate), averages updated |
 | SHARE-1 | PASS | token → live track → `stopped:true` after cancellation |
 | Non-functional | PASS | zod everywhere, central error envelope, 360 px no h-scroll, helmet/CORS/rate-limit/sanitize, integer paise, no secrets |
-| Deployment | FAIL | no Render credentials; Atlas egress blocked; Vercel CLI is a third-party account |
+| Deployment | **PASS** | live on Render + Atlas: https://rapido-lite.onrender.com |
+| CI/CD | **PASS** | GitHub Actions CI green; deploy workflow auto-deploys on push; seed workflow resets Atlas |
 | Video | FAIL | not recorded |

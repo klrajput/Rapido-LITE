@@ -1,5 +1,22 @@
 # Deployment runbook
 
+## Live deployment (current)
+
+| | |
+|---|---|
+| App / API / health | https://rapido-lite.onrender.com · `/api/v1` · `/health` |
+| Render service | `srv-dccj0vvlot8c73d36ev0` (Docker, free plan, Singapore, 1 instance) |
+| Database | MongoDB Atlas replica set, database `rapido-lite`, seeded on first boot via `SEED_ON_BOOT=true` |
+| Auto-deploy | `.github/workflows/deploy.yml` -> Render API on every push to `main` |
+| DB reset | `.github/workflows/seed-atlas.yml` (needs repository secret `MONGO_URI`) |
+
+Deployed with the Render CLI (`render services create --runtime docker --repo … --plan free`) and the
+Render REST API for environment variables. Operational notes: the free instance sleeps after ~15 min
+idle (warm it with `/health`), uploads are ephemeral, and the service must stay at **one** instance
+because offer timers and live positions are in memory.
+
+![Live admin console](screenshots/live-admin.png)
+
 ## Verified in this repo (production image, not just dev)
 
 ![Production single-service admin console](../docs/screenshots/production-admin.png)
