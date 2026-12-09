@@ -15,7 +15,6 @@ jobs:
     env:
       MONGO_URI: mongodb://127.0.0.1:27017/rapido-lite-ci?replicaSet=rs0
       JWT_SECRET: ci-only-secret-not-used-in-production
-      NODE_ENV: production
       PORT: "5050"
       SERVE_CLIENT: "true"
       CLIENT_URL: http://localhost:5050
@@ -58,9 +57,13 @@ jobs:
         run: npm --prefix client run build
 
       - name: Seed the database
+        env:
+          NODE_ENV: production
         run: node server/scripts/seed.js
 
       - name: Start the production server
+        env:
+          NODE_ENV: production
         run: |
           node server/src/server.js > /tmp/server.log 2>&1 &
           for i in $(seq 1 40); do
@@ -70,9 +73,13 @@ jobs:
           curl -fsS http://localhost:5050/health
 
       - name: Smoke test the single-service deployment
+        env:
+          NODE_ENV: production
         run: bash scripts/smoke.sh
 
       - name: Race proof (two riders, one captain)
+        env:
+          NODE_ENV: production
         run: node scripts/race.js
 
       - name: Show server logs on failure
