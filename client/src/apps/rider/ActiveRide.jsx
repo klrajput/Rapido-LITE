@@ -3,45 +3,53 @@ import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Circle } from 'react-leaflet';
 import {
-  ArrowLeft,
   Bike,
   CheckCircle2,
   Copy,
   Loader2,
   MapPin,
+  MessageCircle,
   Moon,
+  Navigation,
   Phone,
   Radio,
   Share2,
   ShieldAlert,
-  Star,
   Siren,
-  UserRound,
+  Star,
+  TriangleAlert,
   XCircle,
 } from 'lucide-react';
 import Layout from '../../components/Layout.jsx';
 import BottomSheet from '../../components/BottomSheet.jsx';
-import StatusTimeline from '../../components/StatusTimeline.jsx';
-import FareBreakdown from '../../components/FareBreakdown.jsx';
-import RatingDialog from '../../components/RatingDialog.jsx';
-import ConfirmDialog from '../../components/ConfirmDialog.jsx';
-import Modal from '../../components/Modal.jsx';
-import ErrorState from '../../components/ErrorState.jsx';
-import EmptyState from '../../components/EmptyState.jsx';
-import { SkeletonPage } from '../../components/Skeleton.jsx';
+import StarRating from '../../components/StarRating.jsx';
 import BaseMap from '../../map/BaseMap.jsx';
 import GlidingMarker from '../../map/GlidingMarker.jsx';
 import RoutePolyline from '../../map/RoutePolyline.jsx';
 import PinLayer from '../../map/PinLayer.jsx';
+import Button from '../../components/ui/Button.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import { connectSocket, getSocket } from '../../lib/socket.js';
 import api from '../../lib/api.js';
 import { formatRupees, formatDate } from '../../lib/money.js';
 import { formatDistance, formatDuration } from '../../lib/geo.js';
+import cn from '../../lib/cn.js';
 import useRide from '../../store/ride.js';
+import {
+  CaptainAvatar,
+  EmptyNotice,
+  ErrorNotice,
+  FareRows,
+  MapPill,
+  Notice,
+  PlaceTimeline,
+  SectionLabel,
+  StatusBadge,
+  StatusStepper,
+} from './components.jsx';
 
 const ACTIVE = ['REQUESTED', 'ACCEPTED', 'ARRIVED', 'STARTED'];
 const CAPTAIN_STATES = ['ACCEPTED', 'ARRIVED', 'STARTED'];
-const CANCEL_STATES = ['REQUESTED', 'ACCEPTED'];
 const ROUTE_KEY = 'rapido_last_route';
 const SIGNAL_TIMEOUT_MS = 30000;
 const CANCEL_FEE_WINDOW_MS = 120000;
@@ -108,6 +116,30 @@ function SearchPulse({ center }) {
   });
 }
 
+function RideSkeleton() {
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-surface-sunken">
+      <div className="absolute inset-0 skeleton rounded-none" />
+      <div className="absolute inset-x-0 bottom-0 rounded-t-[28px] border border-line bg-white p-4 pb-7 shadow-sheet md:inset-x-auto md:bottom-4 md:right-4 md:w-[420px] md:rounded-3xl">
+        <div className="space-y-3">
+          <div className="space-y-2">
+            <span className="skeleton block h-2.5 w-24" />
+            <span className="skeleton block h-6 w-2/3" />
+            <span className="skeleton block h-2.5 w-1/3" />
+          </div>
+          <div className="flex gap-1.5">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className="skeleton h-6 flex-1 rounded-full" />
+            ))}
+          </div>
+          <span className="skeleton block h-[78px] rounded-2xl" />
+          <span className="skeleton block h-20 rounded-2xl" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ActiveRide() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -142,6 +174,8 @@ export default function ActiveRide() {
   const [ratingOpen, setRatingOpen] = useState(false);
   const [ratingBusy, setRatingBusy] = useState(false);
   const [rated, setRated] = useState(false);
+  const [ratingStars, setRatingStars] = useState(0);
+  const [ratingComment, setRatingComment] = useState('');
 
   useEffect(() => {
     rideIdRef.current = rideId;
@@ -160,6 +194,12 @@ export default function ActiveRide() {
     const t = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    if (!ratingOpen) return;
+    setRatingStars(0);
+    setRatingComment('');
+  }, [ratingOpen]);
 
   // Initial load: /rides/:id when routed from booking, otherwise /rides/active.
   useEffect(() => {
@@ -181,7 +221,6 @@ export default function ActiveRide() {
             setRide(active);
             setRideId(active.id);
             rideIdRef.current = active.id;
-          } else {
           }
         }
       } catch (err) {
@@ -404,41 +443,35 @@ export default function ActiveRide() {
     navigate('/rider/estimate', { state: payload });
   };
 
-  const mapInstance = () => mapRef.current?.invalidateSize({ pan: false });
+  const mapInstance = () => mapRef.current?.invalidateSize?.({ pan: false });
 
   if (loading && !ride) {
     return (
-      <Layout bare title="Your ride" className="h-[100dvh] max-h-[100dvh] overflow-hidden">
-        <SkeletonPage cards={2} map />
+      <Layout bare back="/rider" title="Your ride" subtitle="Connecting to your captain">
+        <RideSkeleton />
       </Layout>
     );
   }
 
   if (!ride) {
     return (
-      <Layout title="Your ride" subtitle="Ride tracking" headerRight={<BackHome navigate={navigate} />}>
-        <div className="p-4">
-          {error ? (
-            <ErrorState error={error} onRetry={() => window.location.reload()} />
-          ) : notFound ? (
-            <ErrorState
-              error={{ code: 'NOT_FOUND', message: 'That ride could not be found.' }}
-              onRetry={() => navigate('/rider')}
-              title="Ride not found"
-            />
-          ) : (
-            <EmptyState
-              title="No active ride"
-              description="Book a bike taxi and track your captain live here."
-              icon={Bike}
-              action={
-                <button type="button" className="btn-primary" onClick={() => navigate('/rider')}>
-                  Book a ride
-                </button>
-              }
-            />
-          )}
-        </div>
+      <Layout title="Your ride" subtitle="Live tracking" back="/rider">
+        {error ? (
+          <ErrorNotice error={error} title="Could not load your ride" onRetry={() => window.location.reload()} />
+        ) : notFound ? (
+          <ErrorNotice
+            error={{ code: 'NOT_FOUND', message: 'That ride could not be found.' }}
+            title="Ride not found"
+            onRetry={() => navigate('/rider')}
+          />
+        ) : (
+          <EmptyNotice
+            icon={Bike}
+            title="No active ride"
+            description="Book a bike taxi and track your captain live here."
+            action={<Button onClick={() => navigate('/rider')}>Book a ride</Button>}
+          />
+        )}
       </Layout>
     );
   }
@@ -448,412 +481,531 @@ export default function ActiveRide() {
   const footer = (() => {
     if (status === 'REQUESTED') {
       return (
-        <button type="button" className="btn-secondary w-full" onClick={() => setCancelOpen(true)}>
-          <XCircle size={16} /> Cancel search
-        </button>
+        <Button variant="secondary" block onClick={() => setCancelOpen(true)} icon={XCircle}>
+          Cancel search
+        </Button>
       );
     }
     if (status === 'ACCEPTED') {
       return (
-        <button type="button" className="btn-secondary w-full" onClick={() => setCancelOpen(true)}>
-          <XCircle size={16} /> Cancel ride{cancelFeeApplies ? ' (₹20 fee)' : ''}
-        </button>
+        <Button variant="secondary" block onClick={() => setCancelOpen(true)} icon={XCircle}>
+          Cancel ride{cancelFeeApplies ? ' · ₹20 fee' : ''}
+        </Button>
       );
     }
     if (status === 'ARRIVED' || status === 'STARTED') {
       return (
-        <button type="button" className="btn-primary w-full" onClick={doShare} disabled={shareLoading}>
-          {shareLoading ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />} Share live trip
-        </button>
+        <Button block onClick={doShare} loading={shareLoading} icon={Share2}>
+          Share live trip
+        </Button>
       );
     }
     if (status === 'NO_CAPTAIN') {
       return (
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="btn-secondary" onClick={() => navigate('/rider')}>
+          <Button variant="secondary" onClick={() => navigate('/rider')}>
             Home
-          </button>
-          <button type="button" className="btn-primary" onClick={bookAgain}>
-            Try again
-          </button>
+          </Button>
+          <Button onClick={bookAgain}>Try again</Button>
         </div>
       );
     }
     if (status === 'CANCELLED') {
       return (
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="btn-secondary" onClick={() => navigate('/rider/history')}>
+          <Button variant="secondary" onClick={() => navigate('/rider/history')}>
             History
-          </button>
-          <button type="button" className="btn-primary" onClick={() => navigate('/rider')}>
-            Book again
-          </button>
+          </Button>
+          <Button onClick={() => navigate('/rider')}>Book again</Button>
         </div>
       );
     }
     return (
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn-secondary" onClick={() => navigate('/rider/history')}>
+        <Button variant="secondary" onClick={() => navigate('/rider/history')}>
           View history
-        </button>
-        <button type="button" className="btn-primary" onClick={() => navigate('/rider')}>
-          Done
-        </button>
+        </Button>
+        <Button onClick={() => navigate('/rider')}>Done</Button>
       </div>
     );
   })();
 
+  const etaText =
+    status === 'STARTED'
+      ? `ETA ${formatDuration(durationS || 0)}${distanceM ? ` · ${formatDistance(distanceM)}` : ''}`
+      : status === 'ACCEPTED'
+        ? 'Captain arriving'
+        : status === 'ARRIVED'
+          ? 'Captain at pickup'
+          : status === 'COMPLETED'
+            ? 'Trip completed'
+            : 'Finding captain';
+
   return (
     <Layout
       bare
+      back="/rider"
       title="Your ride"
-      subtitle={STATUS_TEXT[status] || 'Tracking'}
-      className="h-[100dvh] max-h-[100dvh] overflow-hidden"
-      headerRight={
-        <button type="button" onClick={() => navigate('/rider')} className="rounded-full p-2 hover:bg-neutral-100" aria-label="Back home">
-          <ArrowLeft size={18} />
-        </button>
-      }
+      subtitle={`${STATUS_TEXT[status] || 'Tracking'} · #${String(ride.id || '').slice(-6)}`}
     >
-      <div className="absolute inset-0">
-        <BaseMap
-          center={mapCenter}
-          zoom={15}
-          bounds={bounds}
-          onReady={(map) => {
-            mapRef.current = map;
-          }}
-        >
-          {status !== 'COMPLETED' && status !== 'CANCELLED' ? (
-            <RoutePolyline
-              geometry={ride.route?.geometry}
-              positions={pickupPoint && dropPoint ? [[pickupPoint.lat, pickupPoint.lng], [dropPoint.lat, dropPoint.lng]] : []}
-              color={status === 'STARTED' ? '#2563EB' : '#6B7280'}
-              dashed={status !== 'STARTED'}
-              weight={5}
-            />
-          ) : null}
-          {status === 'REQUESTED' ? <SearchPulse center={pickupPoint} /> : null}
-          <PinLayer pickup={pickupPoint} drop={dropPoint} draggable={false} />
-          {captainPos && status !== 'COMPLETED' && status !== 'CANCELLED' ? (
-            <GlidingMarker
-              position={captainPos}
-              heading={captainPos.heading}
-              durationMs={2500}
-              color="#FFD400"
-              label="Captain location"
-            />
-          ) : null}
-        </BaseMap>
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] space-y-2">
-        {signalLost ? (
-          <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900 shadow">
-            <Radio size={14} className="shrink-0 animate-pulse" />
-            Captain location signal lost — last update over 30 s ago.
-          </div>
-        ) : null}
-        {error && ride ? (
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="pointer-events-auto flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-danger shadow"
+      <div className="relative h-full w-full overflow-hidden bg-surface-sunken">
+        <div className="absolute inset-0">
+          <BaseMap
+            center={mapCenter}
+            zoom={15}
+            bounds={bounds}
+            onReady={(map) => {
+              mapRef.current = map;
+            }}
           >
-            <ShieldAlert size={14} /> Connection issue — tap to refresh
-          </button>
-        ) : null}
-        {status === 'ARRIVED' ? (
-          <div className="pointer-events-auto rounded-xl bg-success px-3 py-2 text-center text-xs font-bold text-white shadow">
-            Your captain has arrived at the pickup point
-          </div>
-        ) : null}
-      </div>
-
-      <BottomSheet
-        expanded={expanded}
-        onToggle={(next) => {
-          setExpanded(next);
-          setTimeout(mapInstance, 400);
-        }}
-        onResize={mapInstance}
-        footer={footer}
-      >
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-base font-bold leading-tight">{STATUS_TEXT[status] || status}</p>
-              <p className="text-[11px] text-neutral-500">
-                Ride #{String(ride.id || '').slice(-6)} · {formatDate(ride.createdAt)}
-              </p>
-            </div>
-            <span
-              className={`badge ${
-                status === 'COMPLETED'
-                  ? 'bg-green-100 text-success'
-                  : status === 'CANCELLED' || status === 'NO_CAPTAIN'
-                    ? 'bg-red-100 text-danger'
-                    : 'bg-brand/30 text-ink'
-              }`}
-            >
-              {status}
-            </span>
-          </div>
-
-          {status === 'REQUESTED' ? (
-            <div className="rounded-xl bg-brand/15 p-3">
-              <p className="flex items-center gap-2 text-sm font-semibold">
-                <Loader2 size={15} className="animate-spin" /> Searching for a nearby captain…
-              </p>
-              <p className="mt-1 text-[11px] text-neutral-600">
-                Offers go out nearest-first (2 / 4 / 6 km). Up to 3 minutes, then you can retry.
-              </p>
-            </div>
-          ) : null}
-
-          {status === 'NO_CAPTAIN' ? (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-              <p className="flex items-center gap-2 text-sm font-semibold text-danger">
-                <XCircle size={15} /> No captain accepted in time
-              </p>
-              <p className="mt-1 text-[11px] text-neutral-600">
-                We tried all radii and no captain was available. Retry to search again.
-              </p>
-              <button type="button" className="btn-secondary mt-2 w-full" onClick={bookAgain}>
-                Retry booking
-              </button>
-            </div>
-          ) : null}
-
-          {status === 'CANCELLED' ? (
-            <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
-              <p className="flex items-center gap-2 text-sm font-semibold">
-                <XCircle size={15} className="text-danger" /> Ride cancelled
-              </p>
-              <p className="mt-1 text-[11px] text-neutral-600">
-                {ride.cancelReason || 'Cancelled'} {ride.cancelledBy ? `· by ${String(ride.cancelledBy).toLowerCase()}` : ''}
-              </p>
-              {ride.cancelFeePaise ? (
-                <p className="mt-1 text-xs font-bold text-danger">Cancellation fee {formatRupees(ride.cancelFeePaise)}</p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {showCaptainCard ? (
-            <div className="card space-y-3">
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-ink">
-                  <UserRound size={20} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{captain?.name || 'Captain'}</p>
-                  <p className="truncate text-[11px] text-neutral-500">
-                    {captain?.vehicle?.model || 'Bike'} · {captain?.vehicle?.colour || ''}{' '}
-                    <span className="font-semibold text-ink">{captain?.vehicle?.number || ''}</span>
-                  </p>
-                  <p className="flex items-center gap-1 text-[11px]">
-                    <Star size={11} className="fill-brand text-brand" />
-                    {Number(captain?.rating?.avg || 0).toFixed(1)}
-                    <span className="text-neutral-400">({captain?.rating?.count || 0} rides)</span>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toast('Mock call: dialling your captain…')}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-success text-white active:scale-95"
-                  aria-label="Call captain (mock)"
-                >
-                  <Phone size={17} />
-                </button>
-              </div>
-              {status === 'ACCEPTED' || status === 'ARRIVED' ? (
-                <div className="rounded-xl bg-ink p-3 text-center">
-                  <p className="text-[10px] uppercase tracking-widest text-brand">Share this OTP with your captain</p>
-                  <div className="mt-1 flex justify-center gap-2" aria-label={`OTP ${ride.otp || ''}`}>
-                    {String(ride.otp || '••••')
-                      .split('')
-                      .map((digit, i) => (
-                        <span
-                          key={`${digit}-${i}`}
-                          className="w-10 rounded-lg bg-white/10 py-1 text-2xl font-black tracking-widest text-white"
-                        >
-                          {digit}
-                        </span>
-                      ))}
-                  </div>
-                  <p className="mt-1 text-[10px] text-neutral-400">Never share this OTP before boarding.</p>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {status === 'STARTED' ? (
-            <div className="card space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1 font-semibold">
-                  <Bike size={14} /> On the way
-                </span>
-                <span className="text-neutral-500">ETA {formatDuration(durationS || 0)}</span>
-              </div>
-              <div className="flex items-center gap-2 rounded-lg bg-neutral-50 p-2 text-[11px]">
-                <MapPin size={13} className="shrink-0 text-danger" />
-                <span className="truncate">{ride.drop?.address || 'Destination'}</span>
-              </div>
-              {captainPos ? (
-                <p className="flex items-center gap-1 text-[10px] text-neutral-500">
-                  <Radio size={10} className="text-success" /> Live captain location ·{' '}
-                  {lastLocationAt ? `${Math.max(0, Math.round((now - lastLocationAt) / 1000))}s ago` : 'updating'}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {status !== 'CANCELLED' && status !== 'NO_CAPTAIN' ? (
-            <>
-              <div className="flex items-center gap-2 text-[11px] text-neutral-500">
-                <span className="flex h-2.5 w-2.5 rounded-full bg-success" />
-                <span className="w-9 shrink-0">Pickup</span>
-                <span className="truncate font-medium text-ink">{ride.pickup?.address || 'Pickup'}</span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-neutral-500">
-                <span className="flex h-2.5 w-2.5 rounded-full bg-danger" />
-                <span className="w-9 shrink-0">Drop</span>
-                <span className="truncate font-medium text-ink">{ride.drop?.address || 'Destination'}</span>
-              </div>
-              {distanceM ? (
-                <p className="text-[11px] text-neutral-500">
-                  {formatDistance(distanceM)} trip{durationS ? ` · ~${formatDuration(durationS)}` : ''}
-                </p>
-              ) : null}
-            </>
-          ) : null}
-
-          {status === 'COMPLETED' ? (
-            <div className="space-y-3">
-              <div className="card space-y-2 border border-green-200">
-                <p className="flex items-center gap-2 text-sm font-bold text-success">
-                  <CheckCircle2 size={16} /> Ride completed
-                </p>
-                <p className="text-[11px] text-neutral-500">
-                  {ride.completedAt ? formatDate(ride.completedAt) : ''} · {String(ride.paymentMethod || '').toLowerCase()} payment
-                </p>
-                {Number(ride.actualDistanceM || 0) > 0 ? (
-                  <p className="text-[11px] text-neutral-500">Travelled {formatDistance(ride.actualDistanceM)}</p>
-                ) : null}
-              </div>
-              <FareBreakdown
-                fare={ride.fare}
-                distanceM={ride.actualDistanceM || distanceM}
-                durationS={durationS}
-                paymentMethod={ride.paymentMethod}
-                receipt={ride.receipt}
-                title="Receipt"
+            {status !== 'COMPLETED' && status !== 'CANCELLED' ? (
+              <RoutePolyline
+                geometry={ride.route?.geometry}
+                positions={pickupPoint && dropPoint ? [[pickupPoint.lat, pickupPoint.lng], [dropPoint.lat, dropPoint.lng]] : []}
+                color={status === 'STARTED' ? '#2563EB' : '#6B7280'}
+                dashed={status !== 'STARTED'}
+                weight={5}
               />
-              <div className="card flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold">{rated ? 'Thanks for rating' : 'Rate your captain'}</p>
-                  <p className="text-[11px] text-neutral-500">{rated ? 'One rating per ride.' : 'Your feedback keeps rides safe.'}</p>
-                </div>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setRatingOpen(true)}
-                  disabled={rated}
-                >
-                  <Star size={15} /> {rated ? 'Rated' : 'Rate'}
-                </button>
-              </div>
-            </div>
+            ) : null}
+            {status === 'REQUESTED' ? <SearchPulse center={pickupPoint} /> : null}
+            <PinLayer pickup={pickupPoint} drop={dropPoint} draggable={false} />
+            {captainPos && status !== 'COMPLETED' && status !== 'CANCELLED' ? (
+              <GlidingMarker
+                position={captainPos}
+                heading={captainPos.heading}
+                durationMs={2500}
+                color="#FFD400"
+                label="Captain location"
+              />
+            ) : null}
+          </BaseMap>
+        </div>
+
+        {/* Floating map overlays */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] flex flex-col items-start gap-2 md:right-[456px]">
+          {status !== 'CANCELLED' && status !== 'NO_CAPTAIN' ? (
+            <MapPill icon={Navigation} tone="dark">
+              {etaText}
+            </MapPill>
           ) : null}
-
-          {isActive ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={doShare}
-                disabled={shareLoading || status === 'REQUESTED'}
-              >
-                {shareLoading ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />} Share trip
-              </button>
-              <button type="button" className="btn-danger" onClick={() => setSosOpen(true)} disabled={sosBusy}>
-                <Siren size={15} /> SOS
-              </button>
-            </div>
+          {signalLost ? (
+            <Notice tone="warning" icon={Radio} className="w-full md:max-w-sm" title="Captain location signal lost">
+              Last update was over 30 s ago — we&apos;re reconnecting.
+            </Notice>
           ) : null}
-
-          <div className="card space-y-2">
-            <StatusTimeline ride={ride} />
-          </div>
-
-          {status === 'COMPLETED' || status === 'CANCELLED' ? (
-            <p className="flex items-center gap-1 text-[10px] text-neutral-400">
-              <Moon size={10} /> Ride history is saved to your account.
-            </p>
+          {error && ride ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="pointer-events-auto flex w-full items-start gap-2.5 rounded-2xl border border-danger/25 bg-white/95 p-3 text-left text-[11px] font-semibold text-danger shadow-float md:max-w-sm"
+            >
+              <ShieldAlert size={15} className="mt-0.5 shrink-0" /> Connection issue — tap to refresh.
+            </button>
+          ) : null}
+          {status === 'ARRIVED' ? (
+            <Notice tone="success" icon={CheckCircle2} className="w-full md:max-w-sm" title="Your captain has arrived">
+              They&apos;re waiting at the pickup point.
+            </Notice>
           ) : null}
         </div>
-      </BottomSheet>
 
-      <ConfirmDialog
-        open={cancelOpen}
-        title="Cancel this ride?"
-        message={
-          status === 'REQUESTED'
-            ? 'No captain is assigned yet. Cancelling now is free.'
-            : cancelFeeApplies
-              ? 'Your captain already accepted more than 2 minutes ago — a ₹20 cancellation fee may apply.'
-              : 'A captain has accepted. Cancel within 2 minutes of acceptance to avoid the ₹20 fee.'
-        }
-        confirmLabel={cancelling ? 'Cancelling…' : 'Yes, cancel'}
-        cancelLabel="Keep ride"
-        loading={cancelling}
-        onConfirm={doCancel}
-        onClose={() => setCancelOpen(false)}
-      />
+        <BottomSheet
+          expanded={expanded}
+          onToggle={(next) => {
+            setExpanded(next);
+            setTimeout(mapInstance, 400);
+          }}
+          onResize={mapInstance}
+          peekHeight="34dvh"
+          footer={<div className="pb-9 md:pb-0">{footer}</div>}
+        >
+          <div className="space-y-3.5 pb-1">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                  Ride #{String(ride.id || '').slice(-6)}
+                </p>
+                <h2 className="mt-0.5 text-xl font-black leading-tight tracking-tight">{STATUS_TEXT[status] || status}</h2>
+                <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                  {formatDate(ride.createdAt)}
+                  {captain?.name && showCaptainCard ? ` · ${captain.name}` : ''}
+                </p>
+              </div>
+              <StatusBadge status={status} />
+            </div>
 
-      <ConfirmDialog
-        open={sosOpen}
-        title="Send SOS?"
-        message="This alerts support and shares your live location with them. Use only in an emergency."
-        confirmLabel={sosBusy ? 'Sending…' : 'Send SOS'}
-        cancelLabel="Close"
-        loading={sosBusy}
-        onConfirm={doSos}
-        onClose={() => setSosOpen(false)}
-      />
+            {status !== 'CANCELLED' && status !== 'NO_CAPTAIN' ? (
+              <div className="rounded-2xl border border-line bg-white px-2.5 py-3 shadow-card">
+                <StatusStepper status={status} />
+              </div>
+            ) : null}
 
-      <Modal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        title="Share live trip"
-        subtitle="Anyone with this link can follow the captain's position until the ride ends."
-        footer={
-          <button type="button" className="btn-primary w-full" onClick={copyShare}>
-            <Copy size={16} /> Copy link
-          </button>
-        }
-      >
-        <input id="share-url-input" readOnly value={shareData?.url || ''} className="input text-xs" />
-        {shareData?.expiresAt ? (
-          <p className="mt-2 text-[10px] text-neutral-500">Link expires {formatDate(shareData.expiresAt)}.</p>
-        ) : null}
-      </Modal>
+            {/* Searching */}
+            {status === 'REQUESTED' ? (
+              <div className="overflow-hidden rounded-3xl border border-brand-300 bg-brand-50 p-4">
+                <div className="flex items-center gap-3">
+                  <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-ink">
+                    <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand/60" />
+                    <Loader2 size={20} className="relative animate-spin" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-black tracking-tight">Finding your captain…</p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">
+                      Offers go out nearest-first (2 / 4 / 6 km). Up to 3 minutes, then you can retry.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-white p-3 shadow-card">
+                  <span className="skeleton h-11 w-11 shrink-0 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <span className="skeleton block h-3 w-2/5" />
+                    <span className="skeleton block h-2.5 w-3/5" />
+                  </div>
+                  <span className="skeleton h-9 w-9 shrink-0 rounded-full" />
+                </div>
+              </div>
+            ) : null}
 
-      <RatingDialog
-        open={ratingOpen}
-        captainName={captain?.name}
-        submitting={ratingBusy}
-        onSubmit={submitRating}
-        onClose={skipRating}
-      />
+            {/* Captain card + OTP */}
+            {showCaptainCard ? (
+              <div className="animate-slide-up rounded-3xl border border-line bg-white p-4 shadow-card">
+                <div className="flex items-center gap-3">
+                  <CaptainAvatar name={captain?.name} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-black tracking-tight">{captain?.name || 'Captain'}</p>
+                    <p className="truncate text-[11px] text-ink-muted">
+                      {captain?.vehicle?.model || 'Bike'}
+                      {captain?.vehicle?.colour ? ` · ${captain.vehicle.colour}` : ''}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-ink px-1.5 py-0.5 text-[10px] font-black tracking-wider text-brand">
+                        {captain?.vehicle?.number || '—'}
+                      </span>
+                      <span className="flex items-center gap-1 text-[11px] font-bold">
+                        <Star size={11} className="fill-brand text-brand" />
+                        {Number(captain?.rating?.avg || 0).toFixed(1)}
+                        <span className="font-semibold text-ink-muted">({captain?.rating?.count || 0})</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toast('Mock call: dialling your captain…')}
+                      aria-label="Call captain (mock)"
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-success text-white shadow-sm transition active:scale-95"
+                    >
+                      <Phone size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toast('Mock message: your captain will reply here…')}
+                      aria-label="Message captain (mock)"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-ink transition active:scale-95 hover:bg-surface"
+                    >
+                      <MessageCircle size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                {status === 'ACCEPTED' || status === 'ARRIVED' ? (
+                  <div className="mt-3 rounded-2xl bg-ink p-3.5 text-center">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-brand">Boarding OTP</p>
+                    <div className="mt-2 flex justify-center gap-1.5" aria-label={`OTP ${ride.otp || ''}`}>
+                      {String(ride.otp || '••••')
+                        .split('')
+                        .map((digit, i) => (
+                          <span
+                            key={`${digit}-${i}`}
+                            className="flex h-11 w-10 items-center justify-center rounded-xl bg-brand text-2xl font-black tracking-widest text-ink"
+                          >
+                            {digit}
+                          </span>
+                        ))}
+                    </div>
+                    <p className="mt-2 text-[10px] font-medium text-white/60">Share only after boarding — never before.</p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* STARTED trip card */}
+            {status === 'STARTED' ? (
+              <div className="rounded-2xl border border-line bg-white p-3.5 shadow-card">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ink-muted">
+                    <Bike size={12} strokeWidth={2.6} /> On the way
+                  </p>
+                  <span className="badge bg-blue-50 text-route">ETA {formatDuration(durationS || 0)}</span>
+                </div>
+                <div className="mt-2 flex items-center gap-2 rounded-xl bg-surface px-3 py-2.5">
+                  <MapPin size={13} className="shrink-0 text-danger" strokeWidth={2.6} />
+                  <span className="truncate text-xs font-semibold">{ride.drop?.address || 'Destination'}</span>
+                </div>
+                <p className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold text-ink-muted">
+                  <Radio size={11} className={captainPos ? 'text-success' : 'text-ink-muted'} />
+                  {captainPos
+                    ? `Live captain location · ${lastLocationAt ? `${Math.max(0, Math.round((now - lastLocationAt) / 1000))}s ago` : 'updating'}`
+                    : 'Waiting for the captain’s location…'}
+                </p>
+              </div>
+            ) : null}
+
+            {/* NO_CAPTAIN */}
+            {status === 'NO_CAPTAIN' ? (
+              <div className="rounded-3xl border border-danger/20 bg-danger-soft/60 p-4 text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-danger shadow-card">
+                  <XCircle size={22} strokeWidth={2.3} />
+                </span>
+                <p className="mt-2 text-sm font-black tracking-tight">No captain accepted in time</p>
+                <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-ink-muted">
+                  We tried all radii and no captain was available. Retry to search again.
+                </p>
+                <Button variant="secondary" className="mt-3" onClick={bookAgain}>
+                  Retry booking
+                </Button>
+              </div>
+            ) : null}
+
+            {/* CANCELLED */}
+            {status === 'CANCELLED' ? (
+              <div className="rounded-3xl border border-line bg-surface p-4">
+                <p className="flex items-center gap-2 text-sm font-black tracking-tight">
+                  <XCircle size={16} className="text-danger" /> Ride cancelled
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-ink-muted">
+                  {ride.cancelReason || 'Cancelled'}
+                  {ride.cancelledBy ? ` · by ${String(ride.cancelledBy).toLowerCase()}` : ''}
+                </p>
+                {ride.cancelFeePaise ? (
+                  <p className="mt-1.5 text-xs font-black text-danger">Cancellation fee {formatRupees(ride.cancelFeePaise)}</p>
+                ) : null}
+                {ride.cancelledAt ? <p className="mt-0.5 text-[10px] text-ink-muted">{formatDate(ride.cancelledAt)}</p> : null}
+              </div>
+            ) : null}
+
+            {/* COMPLETED receipt */}
+            {status === 'COMPLETED' ? (
+              <div className="space-y-3">
+                <div className="relative overflow-hidden rounded-3xl bg-ink p-5 text-white shadow-float">
+                  <div className="pointer-events-none absolute -right-14 -top-16 h-44 w-44 rounded-full bg-success/30 blur-2xl" />
+                  <div className="relative flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">
+                        <CheckCircle2 size={12} /> Ride completed
+                      </p>
+                      <p className="mt-1.5 text-3xl font-black leading-none tracking-tight">
+                        {formatRupees(ride.receipt?.totalPaise ?? ride.fare?.total)}
+                      </p>
+                      <p className="mt-1.5 text-[11px] text-white/60">
+                        {ride.completedAt ? formatDate(ride.completedAt) : ''} · {String(ride.paymentMethod || 'cash').toLowerCase()} payment
+                      </p>
+                    </div>
+                    <StatusBadge status="COMPLETED" />
+                  </div>
+                  <div className="relative mt-3 flex flex-wrap gap-1.5 text-[11px] text-white/70">
+                    {distanceM ? (
+                      <span className="rounded-full bg-white/10 px-2.5 py-1">{formatDistance(ride.actualDistanceM || distanceM)} trip</span>
+                    ) : null}
+                    {captain?.name ? <span className="max-w-[140px] truncate rounded-full bg-white/10 px-2.5 py-1">with {captain.name}</span> : null}
+                    {Number(ride.cashDuePaise || 0) > 0 ? (
+                      <span className="rounded-full bg-brand px-2.5 py-1 font-bold text-ink">
+                        Cash due {formatRupees(ride.cashDuePaise)}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+
+                <FareRows
+                  title="Receipt"
+                  fare={ride.fare}
+                  paymentMethod={ride.paymentMethod}
+                  receipt={ride.receipt}
+                />
+
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+                  <div className="min-w-0">
+                    <p className="text-sm font-black tracking-tight">{rated ? 'Thanks for rating' : 'Rate your captain'}</p>
+                    <p className="mt-0.5 text-[11px] text-ink-muted">
+                      {rated ? 'One rating per ride.' : 'Your feedback keeps rides safe.'}
+                    </p>
+                  </div>
+                  <Button variant="secondary" onClick={() => setRatingOpen(true)} disabled={rated} icon={Star}>
+                    {rated ? 'Rated' : 'Rate'}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Trip route */}
+            {status !== 'CANCELLED' && status !== 'NO_CAPTAIN' ? (
+              <div className="space-y-2">
+                <SectionLabel icon={MapPin}>Trip route</SectionLabel>
+                <PlaceTimeline compact pickup={ride.pickup?.address} drop={ride.drop?.address} />
+                {status !== 'COMPLETED' ? (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-ink-muted">
+                    {distanceM ? <span className="rounded-full bg-surface-sunken px-2.5 py-1">{formatDistance(distanceM)} trip</span> : null}
+                    {durationS ? <span className="rounded-full bg-surface-sunken px-2.5 py-1">~{formatDuration(durationS)}</span> : null}
+                    <span className="rounded-full bg-surface-sunken px-2.5 py-1 uppercase">
+                      {String(ride.paymentMethod || 'cash').toLowerCase()}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Live actions */}
+            {isActive ? (
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" onClick={doShare} loading={shareLoading} disabled={status === 'REQUESTED'} icon={Share2}>
+                  Share trip
+                </Button>
+                <Button variant="danger" onClick={() => setSosOpen(true)} disabled={sosBusy} icon={Siren}>
+                  SOS
+                </Button>
+              </div>
+            ) : null}
+
+            {status === 'COMPLETED' || status === 'CANCELLED' ? (
+              <p className="flex items-center justify-center gap-1.5 text-[10px] text-ink-muted">
+                <Moon size={10} /> Ride history is saved to your account.
+              </p>
+            ) : null}
+          </div>
+        </BottomSheet>
+
+        {/* Cancel dialog */}
+        <Modal
+          open={cancelOpen}
+          onClose={() => !cancelling && setCancelOpen(false)}
+          title="Cancel this ride?"
+          description={
+            status === 'REQUESTED'
+              ? 'No captain is assigned yet, so cancelling is free.'
+              : 'Your captain may already be on the way to you.'
+          }
+          footer={
+            <>
+              <Button variant="secondary" className="flex-1" onClick={() => setCancelOpen(false)} disabled={cancelling}>
+                Keep ride
+              </Button>
+              <Button variant="danger" className="flex-1" onClick={doCancel} loading={cancelling}>
+                Yes, cancel
+              </Button>
+            </>
+          }
+        >
+          <div
+            className={cn(
+              'flex items-start gap-2.5 rounded-2xl border p-3 text-[11px] leading-snug',
+              cancelFeeApplies ? 'border-brand-300 bg-brand-50 text-brand-800' : 'border-success/25 bg-success-soft text-success'
+            )}
+          >
+            <TriangleAlert size={15} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-bold">
+                {cancelFeeApplies
+                  ? 'A ₹20 cancellation fee may apply'
+                  : status === 'REQUESTED'
+                    ? 'Free cancellation'
+                    : 'Cancel within 2 minutes to avoid the fee'}
+              </p>
+              <p className="mt-0.5 opacity-90">
+                {cancelFeeApplies
+                  ? 'Your captain accepted more than 2 minutes ago.'
+                  : status === 'REQUESTED'
+                    ? 'No captain is assigned yet.'
+                    : 'A captain has accepted — cancelling within 2 minutes of acceptance is free.'}
+              </p>
+            </div>
+          </div>
+        </Modal>
+
+        {/* SOS dialog */}
+        <Modal
+          open={sosOpen}
+          onClose={() => !sosBusy && setSosOpen(false)}
+          title="Send SOS?"
+          description="This alerts support and shares your live location with them. Use only in an emergency."
+          footer={
+            <>
+              <Button variant="secondary" className="flex-1" onClick={() => setSosOpen(false)} disabled={sosBusy}>
+                Close
+              </Button>
+              <Button variant="danger" className="flex-1" onClick={doSos} loading={sosBusy}>
+                Send SOS
+              </Button>
+            </>
+          }
+        >
+          <div className="flex items-start gap-2.5 rounded-2xl border border-danger/25 bg-danger-soft p-3 text-[11px] leading-snug text-danger">
+            <Siren size={15} className="mt-0.5 shrink-0" />
+            <span>Support will see your ride, captain and last known location.</span>
+          </div>
+        </Modal>
+
+        {/* Share dialog */}
+        <Modal
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          title="Share live trip"
+          description="Anyone with this link can follow the captain's position until the ride ends."
+          footer={
+            <Button block onClick={copyShare} icon={Copy}>
+              Copy link
+            </Button>
+          }
+        >
+          <input id="share-url-input" readOnly value={shareData?.url || ''} className="input text-xs" />
+          {shareData?.expiresAt ? (
+            <p className="mt-2 text-[10px] text-ink-muted">Link expires {formatDate(shareData.expiresAt)}.</p>
+          ) : null}
+        </Modal>
+
+        {/* Rating dialog (one per ride) */}
+        <Modal
+          open={ratingOpen}
+          onClose={skipRating}
+          title="Rate your captain"
+          description={captain?.name ? `How was your ride with ${captain.name}?` : 'How was your ride?'}
+          footer={
+            <>
+              <Button variant="secondary" className="flex-1" onClick={skipRating} disabled={ratingBusy}>
+                Skip
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={() => submitRating({ stars: ratingStars, comment: ratingComment.trim() })}
+                disabled={!ratingStars}
+                loading={ratingBusy}
+              >
+                Submit rating
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <div className="flex flex-col items-center gap-2 rounded-2xl bg-surface p-4">
+              <StarRating value={ratingStars} onChange={setRatingStars} size={32} />
+            </div>
+            <div>
+              <label className="label" htmlFor="rating-comment">
+                Comment (optional)
+              </label>
+              <textarea
+                id="rating-comment"
+                className="input min-h-[84px] resize-none"
+                maxLength={280}
+                value={ratingComment}
+                onChange={(e) => setRatingComment(e.target.value)}
+                placeholder="Smooth ride, polite captain…"
+              />
+              <p className="mt-1 text-right text-[10px] font-medium text-ink-muted">{ratingComment.length}/280</p>
+            </div>
+          </div>
+        </Modal>
+      </div>
     </Layout>
-  );
-}
-
-function BackHome({ navigate }) {
-  return (
-    <button type="button" onClick={() => navigate('/rider')} className="rounded-full p-2 hover:bg-neutral-100" aria-label="Back home">
-      <ArrowLeft size={18} />
-    </button>
   );
 }

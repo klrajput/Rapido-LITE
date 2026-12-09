@@ -2,30 +2,39 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  ArrowLeft,
   Banknote,
+  Bike,
+  Clock3,
   Loader2,
-  RefreshCw,
+  Move,
   Route as RouteIcon,
   ShieldAlert,
+  Sparkles,
   TriangleAlert,
   Wallet as WalletIcon,
+  Zap,
 } from 'lucide-react';
 import Layout from '../../components/Layout.jsx';
 import BottomSheet from '../../components/BottomSheet.jsx';
-import FareBreakdown from '../../components/FareBreakdown.jsx';
-import ErrorState from '../../components/ErrorState.jsx';
-import { Skeleton } from '../../components/Skeleton.jsx';
 import BaseMap from '../../map/BaseMap.jsx';
 import PinLayer from '../../map/PinLayer.jsx';
 import RoutePolyline from '../../map/RoutePolyline.jsx';
 import { reverseGeocode } from '../../map/SearchBox.jsx';
+import Button from '../../components/ui/Button.jsx';
+import Badge from '../../components/ui/Badge.jsx';
+import Segmented from '../../components/ui/Segmented.jsx';
 import { formatDistance, formatDuration } from '../../lib/geo.js';
 import { formatRupees } from '../../lib/money.js';
 import useRide from '../../store/ride.js';
 import useAuth from '../../store/auth.js';
+import { ErrorNotice, FareRows, PlaceTimeline, SectionLabel } from './components.jsx';
 
 const ROUTE_KEY = 'rapido_last_route';
+
+const PAY_OPTIONS = [
+  { value: 'WALLET', label: 'Wallet', icon: WalletIcon },
+  { value: 'CASH', label: 'Cash', icon: Banknote },
+];
 
 const readRoute = (state) => {
   if (state?.pickup && state?.drop) return state;
@@ -60,6 +69,7 @@ export default function Estimate() {
   const [error, setError] = useState(null);
   const [booking, setBooking] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
+  const [sheetExpanded, setSheetExpanded] = useState(true);
 
   useEffect(() => {
     if (!initial) {
@@ -67,6 +77,10 @@ export default function Estimate() {
       navigate('/rider', { replace: true });
     }
   }, [initial, navigate]);
+
+  const invalidate = useCallback(() => {
+    setTimeout(() => mapRef.current?.invalidateSize?.({ pan: false }), 60);
+  }, []);
 
   const load = useCallback(
     async ({ quiet = false } = {}) => {
@@ -134,6 +148,9 @@ export default function Estimate() {
   const distanceM = estimate?.route?.distanceM ?? estimate?.distanceM;
   const durationS = estimate?.route?.durationS ?? estimate?.durationS;
   const approximate = Boolean(estimate) && (estimate?.routingSource === 'HAVERSINE' || !routeGeometry);
+  const surge = Number(estimate?.surge ?? estimate?.fare?.surge ?? 1);
+  const walletBalance = user?.walletPaise ?? 0;
+  const walletShort = Boolean(estimate?.fare) && walletBalance < estimate.fare.total;
 
   const bounds = useMemo(() => {
     if (!pickup || !drop) return null;
@@ -145,175 +162,240 @@ export default function Estimate() {
 
   const center = pickup || drop || { lat: 27.4924, lng: 77.6737 };
 
+  const onPrimary = () => {
+    if (outOfArea) return navigate('/rider');
+    if (estimate?.estimateId) return book();
+    return load();
+  };
+
+  const primaryLabel = booking
+    ? 'Requesting ride…'
+    : estimate?.fare
+      ? `Book bike taxi · ${formatRupees(estimate.fare.total)}`
+      : outOfArea
+        ? 'Change pickup'
+        : error
+          ? 'Retry estimate'
+          : 'Book bike taxi';
+  const primaryDisabled = booking || loading || (!estimate?.estimateId && !error);
+
+  const footer = (
+    <div className="space-y-1.5 pb-9 md:pb-0">
+      <Button block size="lg" loading={booking} onClick={onPrimary} disabled={primaryDisabled}>
+        {primaryLabel}
+      </Button>
+      <p className="text-center text-[10px] font-medium text-ink-muted">
+        Fare locked for 5 minutes · the server recomputes the final fare
+      </p>
+    </div>
+  );
+
   return (
-    <Layout
-      bare
-      title="Confirm ride"
-      subtitle={loading ? 'Calculating fare…' : 'Check your route and fare'}
-      className="h-[100dvh] max-h-[100dvh] overflow-hidden"
-      headerRight={
-        <button
-          type="button"
-          onClick={() => navigate('/rider')}
-          className="rounded-full p-2 hover:bg-neutral-100"
-          aria-label="Back to home"
-        >
-          <ArrowLeft size={18} />
-        </button>
-      }
-    >
-      <div className="absolute inset-0">
-        <BaseMap
-          center={center}
-          zoom={14}
-          bounds={bounds}
-          onReady={(map) => {
-            mapRef.current = map;
-          }}
-        >
-          <RoutePolyline geometry={routeGeometry} positions={pickup && drop ? [[pickup.lat, pickup.lng], [drop.lat, drop.lng]] : []} dashed={!routeGeometry} color={routeGeometry ? '#2563EB' : '#9CA3AF'} />
-          <PinLayer pickup={pickup} drop={drop} onDragEnd={onDragEnd} />
-        </BaseMap>
-      </div>
-
-      {refreshing ? (
-        <div className="absolute inset-x-3 top-3 z-[450] flex items-center justify-center gap-2 rounded-full bg-ink/90 px-3 py-1.5 text-xs font-semibold text-white">
-          <Loader2 size={13} className="animate-spin" /> Updating fare…
-        </div>
-      ) : null}
-
-      <BottomSheet
-        expanded
-        onResize={() => mapRef.current?.invalidateSize({ pan: false })}
-        footer={
-          <button
-            type="button"
-            className="btn-primary w-full"
-            onClick={book}
-            disabled={booking || !estimate?.estimateId || outOfArea || loading}
+    <Layout bare back="/rider" title="Confirm ride" subtitle={loading ? 'Calculating your fare…' : 'Review route, fare and payment'}>
+      <div className="relative h-full w-full overflow-hidden bg-surface-sunken">
+        <div className="absolute inset-0">
+          <BaseMap
+            center={center}
+            zoom={14}
+            bounds={bounds}
+            onReady={(map) => {
+              mapRef.current = map;
+            }}
           >
-            {booking ? <Loader2 size={16} className="animate-spin" /> : null}
-            {booking
-              ? 'Requesting ride…'
-              : estimate?.fare
-                ? `Book for ${formatRupees(estimate.fare.total)}`
-                : error
-                  ? 'Retry estimate'
-                  : 'Book ride'}
-          </button>
-        }
-      >
-        <div className="space-y-3">
-          {pinBusy ? (
-            <p className="flex items-center gap-1 text-[11px] text-neutral-500">
-              <Loader2 size={11} className="animate-spin" /> Moving pin &amp; re-estimating…
-            </p>
-          ) : null}
+            <RoutePolyline
+              geometry={routeGeometry}
+              positions={pickup && drop ? [[pickup.lat, pickup.lng], [drop.lat, drop.lng]] : []}
+              dashed={!routeGeometry}
+              color={routeGeometry ? '#2563EB' : '#9CA3AF'}
+            />
+            <PinLayer pickup={pickup} drop={drop} onDragEnd={onDragEnd} />
+          </BaseMap>
+        </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-success" />
-              <span className="w-9 shrink-0 text-neutral-500">Pickup</span>
-              <span className="truncate font-medium">{pickup?.address || 'Pickup'}</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-danger" />
-              <span className="w-9 shrink-0 text-neutral-500">Drop</span>
-              <span className="truncate font-medium">{drop?.address || 'Destination'}</span>
-            </div>
-            <p className="pt-1 text-[10px] text-neutral-500">Drag the P / D pins to adjust and reverse-geocode.</p>
-          </div>
-
-          {approximate ? (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
-              <TriangleAlert size={14} className="mt-0.5 shrink-0" />
-              <span>Approximate route — routing service is unavailable, distance and ETA use the straight-line fallback.</span>
-            </div>
-          ) : null}
-
-          {loading && !estimate ? (
-            <div className="space-y-2">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-24 w-full" />
-            </div>
-          ) : error ? (
-            outOfArea ? (
-              <div className="card space-y-2 border border-red-200 text-center" role="alert">
-                <ShieldAlert className="mx-auto text-danger" size={22} />
-                <p className="text-sm font-semibold text-danger">Pickup outside service area</p>
-                <p className="text-xs text-neutral-500">
-                  {error.message || 'We currently serve the Mathura / GLA University area only.'}
+        {/* Floating route summary + live re-estimate chips */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] flex flex-col items-start gap-2 md:w-[380px]">
+          {estimate?.fare ? (
+            <div className="pointer-events-auto flex w-full items-center gap-2.5 rounded-2xl border border-line bg-white/95 px-3.5 py-2.5 shadow-float backdrop-blur">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-ink">
+                <RouteIcon size={15} strokeWidth={2.6} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-ink-muted">Your route</p>
+                <p className="truncate text-xs font-bold">
+                  {formatDistance(distanceM || 0)} · {formatDuration(durationS || 0)}
+                  {surge > 1 ? ` · ${surge.toFixed(2)}× surge` : ''}
                 </p>
-                <button type="button" className="btn-secondary mx-auto mt-1" onClick={() => navigate('/rider')}>
-                  Change pickup
-                </button>
               </div>
-            ) : (
-              <ErrorState
-                error={error}
-                title="Could not calculate the fare"
-                onRetry={() => load()}
-                action={
-                  <button type="button" className="text-xs font-semibold text-route" onClick={() => navigate('/rider')}>
-                    Change route
-                  </button>
-                }
-              />
-            )
-          ) : estimate ? (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-xl bg-neutral-100 p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-neutral-500">Distance</p>
-                  <p className="text-sm font-bold">{formatDistance(distanceM || 0)}</p>
-                </div>
-                <div className="rounded-xl bg-neutral-100 p-2.5">
-                  <p className="text-[10px] uppercase tracking-wide text-neutral-500">ETA</p>
-                  <p className="flex items-center gap-1 text-sm font-bold">
-                    <RouteIcon size={14} /> {formatDuration(durationS || 0)}
-                  </p>
-                </div>
-              </div>
+              <p className="shrink-0 text-base font-black tracking-tight">{formatRupees(estimate.fare.total)}</p>
+            </div>
+          ) : null}
+          {refreshing || pinBusy ? (
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-white shadow-float">
+              <Loader2 size={11} className="animate-spin text-brand" />
+              {pinBusy ? 'Moving pin & re-estimating…' : 'Updating fare…'}
+            </div>
+          ) : null}
+        </div>
 
-              <FareBreakdown
-                fare={estimate.fare}
-                distanceM={distanceM}
-                durationS={durationS}
-                paymentMethod={paymentMethod}
-              />
-
-              <div>
-                <p className="label">Payment method</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: 'WALLET', label: 'Wallet', Icon: WalletIcon, hint: `Balance ${formatRupees(user?.walletPaise ?? 0)}` },
-                    { id: 'CASH', label: 'Cash', Icon: Banknote, hint: 'Pay the captain' },
-                  ].map(({ id, label, Icon, hint }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setPaymentMethod(id)}
-                      aria-pressed={paymentMethod === id}
-                      className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-2 text-xs font-semibold transition active:scale-[0.99] ${
-                        paymentMethod === id ? 'border-ink bg-brand/20' : 'border-neutral-200 bg-white text-neutral-600'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 text-sm">
-                        <Icon size={15} /> {label}
-                      </span>
-                      <span className="text-[10px] font-normal text-neutral-500">{hint}</span>
-                    </button>
+        <BottomSheet
+          expanded={sheetExpanded}
+          onToggle={(next) => {
+            setSheetExpanded(next);
+            invalidate();
+          }}
+          onResize={invalidate}
+          peekHeight="44dvh"
+          footer={footer}
+        >
+          <div className="space-y-3 pb-1">
+            {loading && !estimate ? (
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <span className="skeleton block h-2.5 w-20" />
+                    <span className="skeleton block h-8 w-32" />
+                    <span className="skeleton block h-2.5 w-36" />
+                  </div>
+                  <span className="skeleton h-6 w-24 rounded-full" />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="skeleton block h-[62px] rounded-2xl" />
                   ))}
                 </div>
+                <span className="skeleton block h-[84px] rounded-2xl" />
+                <span className="skeleton block h-44 rounded-2xl" />
               </div>
+            ) : error ? (
+              outOfArea ? (
+                <div className="rounded-3xl border border-danger/20 bg-danger-soft/60 p-5 text-center" role="alert">
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-danger shadow-card">
+                    <ShieldAlert size={22} strokeWidth={2.3} />
+                  </span>
+                  <p className="mt-2 text-sm font-black tracking-tight">Pickup outside service area</p>
+                  <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-ink-muted">
+                    {error.message || 'We currently serve the Mathura / GLA University area only.'}
+                  </p>
+                  <Button variant="secondary" className="mt-3" onClick={() => navigate('/rider')}>
+                    Change pickup
+                  </Button>
+                </div>
+              ) : (
+                <ErrorNotice
+                  error={error}
+                  title="Could not calculate the fare"
+                  onRetry={() => load()}
+                  action={
+                    <button type="button" className="text-xs font-bold text-route" onClick={() => navigate('/rider')}>
+                      Change route
+                    </button>
+                  }
+                />
+              )
+            ) : estimate ? (
+              <>
+                {/* Headline fare */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                      <Bike size={12} strokeWidth={2.6} /> Bike taxi
+                    </p>
+                    <p className="mt-1 text-3xl font-black leading-none tracking-tight">{formatRupees(estimate.fare?.total)}</p>
+                    <p className="mt-1 text-[11px] text-ink-muted">
+                      {surge > 1 ? `Surge ${surge.toFixed(2)}× applied right now` : 'Sweet price · no hidden charges'}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge tone="brand">
+                      <Zap size={11} /> Locked 5 min
+                    </Badge>
+                    {approximate ? (
+                      <Badge tone="warning">Approx route</Badge>
+                    ) : estimate?.routingSource ? (
+                      <Badge tone="soft">{estimate.routingSource}</Badge>
+                    ) : null}
+                  </div>
+                </div>
 
-              <p className="flex items-center gap-1 text-[10px] text-neutral-500">
-                <RefreshCw size={10} /> Estimate locks for 5 minutes. Server recomputes the final fare.
-              </p>
-            </>
-          ) : null}
-        </div>
-      </BottomSheet>
+                {/* Distance / ETA / payment glance */}
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: 'Distance', value: formatDistance(distanceM || 0), Icon: RouteIcon },
+                    { label: 'ETA', value: formatDuration(durationS || 0), Icon: Clock3 },
+                    {
+                      label: 'Pay via',
+                      value: paymentMethod === 'WALLET' ? 'Wallet' : 'Cash',
+                      Icon: paymentMethod === 'WALLET' ? WalletIcon : Banknote,
+                    },
+                  ].map(({ label, value, Icon }) => (
+                    <div key={label} className="rounded-2xl bg-surface-sunken px-2.5 py-2.5">
+                      <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em] text-ink-muted">
+                        <Icon size={10} strokeWidth={2.6} /> {label}
+                      </p>
+                      <p className="mt-0.5 truncate text-[13px] font-black tracking-tight">{value}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Route */}
+                <div>
+                  <SectionLabel
+                    icon={Move}
+                    right={<span className="text-[10px] font-semibold text-ink-muted">Drag pins to adjust</span>}
+                  >
+                    Your route
+                  </SectionLabel>
+                  <PlaceTimeline className="mt-2" pickup={pickup?.address} drop={drop?.address} />
+                </div>
+
+                {approximate ? (
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-brand-300 bg-brand-50 p-3 text-[11px] leading-snug text-brand-800">
+                    <TriangleAlert size={15} className="mt-0.5 shrink-0" strokeWidth={2.4} />
+                    <span>
+                      Approximate route — the routing service is unavailable, so distance and ETA use the straight-line
+                      fallback.
+                    </span>
+                  </div>
+                ) : null}
+
+                <FareRows fare={estimate.fare} paymentMethod={paymentMethod} />
+
+                {/* Payment */}
+                <div>
+                  <SectionLabel icon={WalletIcon}>Pay with</SectionLabel>
+                  <Segmented className="mt-2" options={PAY_OPTIONS} value={paymentMethod} onChange={setPaymentMethod} />
+                  <p className="mt-2 flex items-center gap-1.5 text-[11px] text-ink-muted">
+                    {paymentMethod === 'WALLET' ? (
+                      <>
+                        <WalletIcon size={11} />
+                        Wallet balance {formatRupees(walletBalance)}
+                        {walletShort ? ` · short by ${formatRupees(estimate.fare.total - walletBalance)}` : ''}
+                      </>
+                    ) : (
+                      <>
+                        <Banknote size={11} /> Pay the captain directly in cash after the ride.
+                      </>
+                    )}
+                  </p>
+                  {paymentMethod === 'WALLET' && walletShort ? (
+                    <p className="mt-1 text-[10px] leading-snug text-brand-700">
+                      A short wallet is flagged as cash due after the trip — top up in the Wallet tab to avoid it.
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex items-start gap-2 rounded-2xl border border-dashed border-line-strong bg-surface px-3 py-2.5 text-[10px] leading-snug text-ink-muted">
+                  <Sparkles size={13} className="mt-0.5 shrink-0 text-brand-600" strokeWidth={2.4} />
+                  <span>
+                    Every ride is metered in paise and capped by admin surge settings. Your estimate locks for 5 minutes;
+                    the server recomputes the final fare.
+                  </span>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </BottomSheet>
+      </div>
     </Layout>
   );
 }

@@ -31,12 +31,16 @@ app.disable('x-powered-by');
 // Optional: Google Maps can be enabled with GOOGLE_MAPS_API_KEY (MAP_PROVIDER=auto|google).
 // ---------------------------------------------------------------------------------------------
 const MAP_PROVIDER_PREF = String(process.env.MAP_PROVIDER || 'osm').toLowerCase(); // osm | google | auto
+// CARTO Voyager is the default: clean, Rapido-like basemap served by a CDN that does not block
+// application referers. OSM standard + OSM France remain free fallbacks.
 const MAP_TILES_URL = String(
-  process.env.MAP_TILES_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+  process.env.MAP_TILES_URL || 'https://tile.openstreetmap.de/{z}/{x}/{y}.png'
 );
 // Free fallbacks used automatically by the client when a tile server is blocked/unreachable.
+// NOTE: tile.openstreetmap.org blocks this app ("403 access blocked"), so it is intentionally
+// not in the chain. These are all free, keyless providers that allow moderate app usage.
 const DEFAULT_TILE_FALLBACKS = [
-  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
   'https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
 ];
 const MAP_TILE_FALLBACKS = String(process.env.MAP_TILE_FALLBACKS || '')
@@ -46,6 +50,7 @@ const MAP_TILE_FALLBACKS = String(process.env.MAP_TILE_FALLBACKS || '')
 const tileFallbackUrls = MAP_TILE_FALLBACKS.length ? MAP_TILE_FALLBACKS : DEFAULT_TILE_FALLBACKS;
 const TILE_ATTRIBUTION = {
   'tile.openstreetmap.org': '\u00a9 OpenStreetMap contributors',
+  'tile.openstreetmap.de': '\u00a9 OpenStreetMap contributors \u00b7 OpenStreetMap Germany',
   'basemaps.cartocdn.com': '\u00a9 OpenStreetMap contributors \u00a9 CARTO',
   'tile.openstreetmap.fr': '\u00a9 OpenStreetMap contributors \u00a9 OSM France',
 };

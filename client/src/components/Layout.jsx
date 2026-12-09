@@ -1,34 +1,44 @@
 import { Outlet } from 'react-router-dom';
+import useAuth from '../store/auth.js';
+import AppHeader from './AppHeader.jsx';
+import SideNav from './SideNav.jsx';
+import BottomNav from './BottomNav.jsx';
 import Footer from './Footer.jsx';
+import cn from '../lib/cn.js';
 
 /**
- * Shared shell: header + page + disclaimer footer on every page.
- * `bare` lets map pages hand the full remaining height to an absolutely-positioned map.
+ * Shared app shell for every screen:
+ * app bar (brand + account menu with logout) · desktop sidebar / mobile bottom tabs · content · disclaimer.
+ * `bare` hands the content area to full-bleed children (map screens).
  */
 export default function Layout({
   title,
   subtitle,
   children,
   headerRight = null,
+  back = null,
   bare = false,
   footer = true,
   className = '',
 }) {
+  const user = useAuth((s) => s.user);
+  const role = user?.role;
   return (
-    <div className={`flex min-h-[100dvh] flex-col bg-neutral-100 ${className}`}>
-      {title ? (
-        <header className="sticky top-0 z-[400] flex shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur">
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-bold">
-              {title} <span className="ml-1 rounded bg-brand px-1.5 py-0.5 text-[10px] font-black">RAPIDO-LITE</span>
-            </h1>
-            {subtitle ? <p className="truncate text-xs text-neutral-500">{subtitle}</p> : null}
-          </div>
-          {headerRight}
-        </header>
-      ) : null}
-      <main className={bare ? 'relative min-h-0 flex-1 overflow-hidden' : 'flex-1'}>{children ?? <Outlet />}</main>
-      {footer ? <Footer /> : null}
+    <div className="flex min-h-[100dvh] bg-surface">
+      <SideNav role={role} />
+      <div className="flex min-h-[100dvh] min-w-0 flex-1 flex-col">
+        <AppHeader title={title} subtitle={subtitle} back={back} right={headerRight} />
+        <main className={cn('relative flex-1', bare ? 'overflow-hidden' : '')}>
+          {bare ? (
+            <div className="flex h-[calc(100dvh-60px-64px)] flex-col md:h-[calc(100dvh-60px)]">{children ?? <Outlet />}</div>
+          ) : (
+            <div className={cn('app-container py-4 pb-24 md:pb-6', className)}>{children ?? <Outlet />}</div>
+          )}
+        </main>
+        {footer && !bare ? <Footer /> : null}
+      </div>
+      <BottomNav role={role} />
+      {bare ? <BottomNav role={role} /> : null}
     </div>
   );
 }

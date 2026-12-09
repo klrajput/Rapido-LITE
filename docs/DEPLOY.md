@@ -76,7 +76,7 @@ positions and the surge window live in memory.
 
 Blueprint path (recommended):
 
-1. Render dashboard → **New → Blueprint** → connect `Kartikm-hub/rapido-lite`.
+1. Render dashboard → **New → Blueprint** → connect `klrajput/Rapido-LITE`.
 2. Render reads `render.yaml` and creates the `rapido-lite` service (runtime Docker, health `/health`,
    free plan, `autoDeploy: true`).
 3. Fill the two `sync: false` variables: `MONGO_URI` (A1) and `CLIENT_URL`

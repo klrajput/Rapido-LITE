@@ -58,7 +58,7 @@ services:
       GPS_FLUSH_MS: "20000"
       ADMIN_LIVE_MS: "2000"
       MAP_PROVIDER: ${MAP_PROVIDER:-osm}
-      MAP_TILES_URL: ${MAP_TILES_URL:-https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png}
+      MAP_TILES_URL: ${MAP_TILES_URL:-https://tile.openstreetmap.de/{z}/{x}/{y}.png}
       GEOCODER: ${GEOCODER:-nominatim}
       NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org}
       GEOCODER_EMAIL: ${GEOCODER_EMAIL:-}

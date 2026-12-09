@@ -3,26 +3,32 @@ import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   Bike,
+  ChevronRight,
   Clock3,
   Crosshair,
-  History as HistoryIcon,
+  Flame,
+  Home as HomeIcon,
   MapPin,
+  Minus,
   Navigation,
+  Plus,
   RefreshCw,
+  Search,
   Wallet as WalletIcon,
 } from 'lucide-react';
 import Layout from '../../components/Layout.jsx';
 import BottomSheet from '../../components/BottomSheet.jsx';
-import SearchBox from '../../map/SearchBox.jsx';
-import { reverseGeocode } from '../../map/SearchBox.jsx';
+import SearchBox, { reverseGeocode } from '../../map/SearchBox.jsx';
 import BaseMap, { DEFAULT_CENTER } from '../../map/BaseMap.jsx';
 import NearbyCaptains from '../../map/NearbyCaptains.jsx';
 import PinLayer from '../../map/PinLayer.jsx';
+import Button from '../../components/ui/Button.jsx';
+import Badge from '../../components/ui/Badge.jsx';
+import AvatarMenu from '../../components/ui/AvatarMenu.jsx';
 import api from '../../lib/api.js';
 import { formatRupees } from '../../lib/money.js';
 import useAuth from '../../store/auth.js';
 import useRide from '../../store/ride.js';
-import { Skeleton } from '../../components/Skeleton.jsx';
 
 const RECENT_KEY = 'rapido_recent_places';
 const ROUTE_KEY = 'rapido_last_route';
@@ -36,8 +42,47 @@ const readRecent = () => {
     return [];
   }
 };
-
 const placeLabel = (place) => place?.address || place?.label || 'Pinned location';
+const shortLabel = (label = '') => label.split(',')[0].slice(0, 28);
+
+function LocationRow({ kind, value, placeholder, onSearch, onClear, onLocate, locating }) {
+  const isPickup = kind === 'pickup';
+  return (
+    <div className="flex items-start gap-3 py-3">
+      <span className="mt-1.5 flex flex-col items-center">
+        <span
+          className={`h-3 w-3 rounded-full ring-4 ${
+            isPickup ? 'bg-success ring-success/15' : 'bg-danger ring-danger/15'
+          }`}
+        />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-ink-muted">
+            {isPickup ? 'Pickup' : 'Drop'}
+          </p>
+          {isPickup ? (
+            <button type="button" onClick={onLocate} disabled={locating} className="flex items-center gap-1 text-[11px] font-bold text-route">
+              <Crosshair size={11} className={locating ? 'animate-spin' : ''} /> {locating ? 'Locating…' : 'Locate me'}
+            </button>
+          ) : value ? (
+            <button type="button" onClick={onClear} className="text-[11px] font-bold text-ink-muted">
+              Change
+            </button>
+          ) : null}
+        </div>
+        {value ? (
+          <p className="mt-0.5 truncate text-sm font-semibold text-ink">{placeLabel(value)}</p>
+        ) : (
+          <button type="button" onClick={onSearch} className="mt-0.5 flex w-full items-center gap-2 text-left">
+            <Search size={14} className="shrink-0 text-ink-muted" />
+            <span className="truncate text-sm text-ink-muted">{placeholder}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const navigate = useNavigate();
@@ -46,7 +91,7 @@ export default function Home() {
 
   const mapRef = useRef(null);
   const mountedRef = useRef(true);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [pickup, setPickup] = useState(null);
   const [drop, setDrop] = useState(null);
   const [recent, setRecent] = useState(readRecent);
@@ -54,6 +99,7 @@ export default function Home() {
   const [nearbyState, setNearbyState] = useState({ loading: true, error: null });
   const [activeRide, setActiveRide] = useState(null);
   const [locating, setLocating] = useState(false);
+  const [editing, setEditing] = useState(null); // 'pickup' | 'drop' | null
 
   useEffect(() => {
     mountedRef.current = true;
@@ -133,7 +179,6 @@ export default function Home() {
     [loadNearby]
   );
 
-  // Pickup auto-geolocates once on mount; nearby dots then refresh every 15 s.
   useEffect(() => {
     locate({ silent: true });
   }, []);
@@ -160,6 +205,7 @@ export default function Home() {
   const chooseDrop = (place) => {
     const next = { lat: Number(place.lat), lng: Number(place.lng), address: place.label || place.address };
     setDrop(next);
+    setEditing(null);
     saveRecent(next);
     toast.success('Destination set');
   };
@@ -167,6 +213,7 @@ export default function Home() {
   const choosePickup = (place) => {
     const next = { lat: Number(place.lat), lng: Number(place.lng), address: place.label || place.address };
     setPickup(next);
+    setEditing(null);
     toast.success('Pickup updated');
   };
 
@@ -187,201 +234,235 @@ export default function Home() {
   };
 
   const mapCenter = useMemo(() => (pickup ? { lat: pickup.lat, lng: pickup.lng } : DEFAULT_CENTER), [pickup?.lat, pickup?.lng]);
-  const mapBounds = useMemo(() => {
-    if (pickup && drop) {
-      return [
-        [pickup.lat, pickup.lng],
-        [drop.lat, drop.lng],
-      ];
-    }
-    return null;
-  }, [pickup, drop]);
+  const mapBounds = useMemo(
+    () => (pickup && drop ? [[pickup.lat, pickup.lng], [drop.lat, drop.lng]] : null),
+    [pickup, drop]
+  );
+  const invalidate = () => setTimeout(() => mapRef.current?.invalidateSize?.({ pan: false }), 380);
 
   return (
     <Layout
       bare
-      title="Rapido-lite"
-      subtitle={user?.name ? `Hi ${user.name} · bike taxi in Mathura` : 'Bike taxi · Mathura'}
-      className="h-[100dvh] max-h-[100dvh] overflow-hidden"
+      title={user?.name ? `Hi ${user.name.split(' ')[0]}` : 'Book a bike taxi'}
+      subtitle={`${nearby.freeCount} captains around Mathura`}
       headerRight={
-        <div className="flex shrink-0 items-center gap-1">
-          <Link to="/rider/history" className="rounded-full p-2 hover:bg-neutral-100" aria-label="Ride history">
-            <HistoryIcon size={18} />
+        <div className="flex items-center gap-2">
+          <Link to="/rider/wallet" className="flex items-center gap-1.5 rounded-full bg-brand px-3 py-2 text-xs font-black text-ink shadow-glow">
+            <WalletIcon size={14} /> {formatRupees(user?.walletPaise ?? 0)}
           </Link>
-          <Link to="/rider/wallet" className="flex items-center gap-1 rounded-full bg-brand/20 px-2.5 py-1.5 text-xs font-bold">
-            <WalletIcon size={14} />
-            {formatRupees(user?.walletPaise ?? 0)}
-          </Link>
+          <AvatarMenu />
         </div>
       }
     >
-      <div className="absolute inset-0">
-        <BaseMap
-          center={mapCenter}
-          zoom={15}
-          bounds={mapBounds}
-          onReady={(map) => {
-            mapRef.current = map;
-          }}
-        >
-          <NearbyCaptains cells={nearby.cells} />
-          <PinLayer pickup={pickup} drop={drop} draggable={false} />
-        </BaseMap>
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] space-y-2">
-        <div className="pointer-events-auto rounded-2xl bg-white/95 p-2 shadow-lg backdrop-blur">
-          <SearchBox placeholder="Where to?" onSelect={chooseDrop} />
+      <div className="relative h-full w-full overflow-hidden bg-surface-sunken">
+        <div className="absolute inset-0">
+          <BaseMap
+            center={mapCenter}
+            zoom={15}
+            bounds={mapBounds}
+            onReady={(map) => {
+              mapRef.current = map;
+              setTimeout(() => map.invalidateSize?.({ pan: false }), 250);
+            }}
+          >
+            <NearbyCaptains cells={nearby.cells} />
+            <PinLayer pickup={pickup} drop={drop} draggable={false} />
+          </BaseMap>
         </div>
-        {drop ? (
-          <div className="pointer-events-auto mx-auto flex w-fit max-w-full items-center gap-2 rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white shadow">
-            <MapPin size={13} className="shrink-0 text-brand" />
-            <span className="max-w-[220px] truncate">{placeLabel(drop)}</span>
-            <button type="button" onClick={clearDrop} className="text-brand" aria-label="Clear destination">
-              ✕
+
+        {/* Floating search + ride banner */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] space-y-2 md:left-4 md:right-auto md:w-[380px]">
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(true);
+              setEditing('drop');
+              invalidate();
+            }}
+            className="pointer-events-auto flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3.5 text-left shadow-float"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand">
+              <Search size={16} className="text-ink" strokeWidth={2.6} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">Bike taxi</span>
+              <span className="block truncate text-sm font-bold">{drop ? shortLabel(placeLabel(drop)) : 'Where are you going?'}</span>
+            </span>
+            <ChevronRight size={16} className="text-ink-muted" />
+          </button>
+
+          {activeRide ? (
+            <Link
+              to={`/rider/ride/${activeRide.id}`}
+              className="pointer-events-auto flex items-center gap-2.5 rounded-2xl bg-ink px-4 py-3 text-xs font-bold text-white shadow-float"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-ink">
+                <Bike size={14} />
+              </span>
+              <span className="flex-1 truncate">
+                Ride {activeRide.status.toLowerCase()} · {activeRide.captain?.name || 'finding captain'}
+              </span>
+              <Navigation size={14} className="text-brand" />
+            </Link>
+          ) : null}
+        </div>
+
+        {/* Map controls */}
+        <div className="absolute right-3 top-[86px] z-[450] flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => locate()}
+            disabled={locating}
+            aria-label="Use my current location"
+            className="icon-btn h-11 w-11 disabled:opacity-60"
+          >
+            <Crosshair size={18} className={locating ? 'animate-spin text-ink-muted' : 'text-ink'} />
+          </button>
+          <div className="flex flex-col overflow-hidden rounded-full border border-line bg-white shadow-float">
+            <button
+              type="button"
+              className="flex h-10 w-11 items-center justify-center text-ink hover:bg-surface"
+              aria-label="Zoom in"
+              onClick={() => mapRef.current?.raw?.setZoom?.(mapRef.current.raw.getZoom() + 1)}
+            >
+              <Plus size={16} />
+            </button>
+            <span className="h-px w-full bg-line" />
+            <button
+              type="button"
+              className="flex h-10 w-11 items-center justify-center text-ink hover:bg-surface"
+              aria-label="Zoom out"
+              onClick={() => mapRef.current?.raw?.setZoom?.(mapRef.current.raw.getZoom() - 1)}
+            >
+              <Minus size={16} />
             </button>
           </div>
-        ) : null}
-        {activeRide ? (
-          <Link
-            to={`/rider/ride/${activeRide.id}`}
-            className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-brand bg-brand/95 px-3 py-2 text-xs font-bold shadow"
-          >
-            <Bike size={15} />
-            <span className="flex-1 truncate">Ride {activeRide.status.toLowerCase()} — tap to track</span>
-            <Navigation size={14} />
-          </Link>
-        ) : null}
-      </div>
+        </div>
 
-      <button
-        type="button"
-        onClick={() => locate()}
-        disabled={locating}
-        aria-label="Use my current location"
-        className={`absolute right-3 z-[450] flex h-11 w-11 items-center justify-center rounded-full border border-neutral-200 bg-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
-          expanded ? 'bottom-[calc(72dvh+12px)]' : 'bottom-[calc(34dvh+12px)]'
-        }`}
-      >
-        <Crosshair size={19} className={locating ? 'animate-spin text-neutral-400' : 'text-ink'} />
-      </button>
-
-      <BottomSheet
-        expanded={expanded}
-        onToggle={(next) => {
-          setExpanded(next);
-          setTimeout(() => mapRef.current?.invalidateSize({ pan: false }), 400);
-        }}
-        onResize={() => mapRef.current?.invalidateSize({ pan: false })}
-        footer={
-          <button type="button" className="btn-primary w-full" onClick={seeEstimate} disabled={!drop}>
-            {drop ? `See estimate · ${placeLabel(drop).slice(0, 22)}` : 'Choose a destination'}
-          </button>
-        }
-      >
-        <div className="space-y-3">
-          <div>
-            <p className="text-lg font-bold leading-tight">Where are you going?</p>
-            <p className="text-xs text-neutral-500">Pickup auto-locates. Drag pins on the map to fine-tune.</p>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-success" />
-              <span className="label mb-0">Pickup</span>
-              <button
-                type="button"
-                className="ml-auto flex items-center gap-1 text-[11px] font-semibold text-route"
-                onClick={() => locate()}
-                disabled={locating}
-              >
-                <Crosshair size={12} /> {locating ? 'Locating…' : 'Locate me'}
-              </button>
+        <BottomSheet
+          expanded={expanded}
+          onToggle={(next) => {
+            setExpanded(next);
+            invalidate();
+          }}
+          peekHeight="44dvh"
+          onResize={invalidate}
+          footer={
+            <Button block size="lg" onClick={seeEstimate} disabled={!drop} icon={Bike}>
+              {drop ? 'See estimate' : 'Choose a destination'}
+            </Button>
+          }
+        >
+          <div className="space-y-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Badge tone="brand">
+                  <Flame size={11} /> Sweet price
+                </Badge>
+                {nearby.freeCount > 0 ? (
+                  <Badge tone="success" dot>
+                    {nearby.freeCount} nearby
+                  </Badge>
+                ) : null}
+              </div>
+              <h2 className="mt-2 text-xl font-black tracking-tight">Where are you going?</h2>
+              <p className="text-xs text-ink-muted">Bike taxis around Mathura — fares in ₹, metered in paise.</p>
             </div>
-            <p className="truncate rounded-xl bg-neutral-50 px-3 py-2 text-xs text-neutral-700">
-              {pickup ? placeLabel(pickup) : locating ? 'Finding your location…' : 'Pickup not set'}
-            </p>
-            <SearchBox placeholder="Or search a different pickup" onSelect={choosePickup} compact />
-          </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-danger" />
-              <span className="label mb-0">Drop</span>
+            <div className="rounded-2xl border border-line bg-white px-4 shadow-card">
+              <div className="flex items-center gap-4">
+                <div className="flex flex-col items-center self-stretch py-4">
+                  <span className="h-2.5 w-2.5 rounded-full bg-success" />
+                  <span className="my-1 w-px flex-1 border-l border-dashed border-line-strong" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-danger" />
+                </div>
+                <div className="min-w-0 flex-1 divide-y divide-line">
+                  <LocationRow kind="pickup" value={pickup} placeholder="Set pickup" locating={locating} onLocate={() => locate()} onSearch={() => setEditing('pickup')} />
+                  <LocationRow kind="drop" value={drop} placeholder="Where to?" onSearch={() => setEditing('drop')} onClear={clearDrop} />
+                </div>
+              </div>
             </div>
-            {drop ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2">
-                <span className="truncate text-xs text-neutral-700">{placeLabel(drop)}</span>
-                <button type="button" onClick={clearDrop} className="shrink-0 text-[11px] font-semibold text-danger">
-                  Change
+
+            {editing ? (
+              <div className="animate-slide-up">
+                <SearchBox
+                  autoFocus
+                  compact
+                  placeholder={editing === 'pickup' ? 'Search a pickup point' : 'Search destination'}
+                  onSelect={editing === 'pickup' ? choosePickup : chooseDrop}
+                />
+                <button type="button" onClick={() => setEditing(null)} className="mt-2 text-[11px] font-semibold text-ink-muted">
+                  Cancel
                 </button>
               </div>
-            ) : (
-              <SearchBox placeholder="Where to?" onSelect={chooseDrop} compact />
-            )}
-          </div>
+            ) : null}
 
-          <div className="rounded-xl bg-neutral-50 p-3">
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <Bike size={14} className="text-ink" />
-              {nearbyState.loading ? (
-                <Skeleton className="h-3.5 w-36" />
-              ) : nearbyState.error ? (
-                <span className="text-neutral-500">Nearby captains unavailable</span>
-              ) : (
-                <span>
-                  {nearby.freeCount} free captain{nearby.freeCount === 1 ? '' : 's'} nearby
-                </span>
-              )}
+            {recent.length && !editing ? (
+              <div>
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">
+                  <Clock3 size={12} /> Recent places
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {recent.map((place, i) => (
+                    <button
+                      key={`${place.lat}-${place.lng}-${i}`}
+                      type="button"
+                      onClick={() => chooseDrop(place)}
+                      className="chip max-w-full"
+                    >
+                      <MapPin size={12} className="shrink-0 text-danger" />
+                      <span className="max-w-[150px] truncate">{shortLabel(placeLabel(place))}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {!editing ? (
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { icon: HomeIcon, label: 'Home', to: '/rider/history' },
+                  { icon: Bike, label: 'My rides', to: '/rider/history' },
+                  { icon: WalletIcon, label: 'Wallet', to: '/rider/wallet' },
+                ].map((q) => (
+                  <Link
+                    key={q.label}
+                    to={q.to}
+                    className="flex flex-col items-center gap-1.5 rounded-2xl border border-line bg-white py-3 text-[11px] font-bold shadow-card transition hover:-translate-y-0.5 hover:shadow-float"
+                  >
+                    <q.icon size={17} strokeWidth={2.3} />
+                    {q.label}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="flex items-center justify-between rounded-2xl bg-surface-sunken px-3.5 py-3">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <Bike size={15} />
+                {nearbyState.loading ? (
+                  <span className="skeleton h-3.5 w-36" />
+                ) : nearbyState.error ? (
+                  <span className="text-ink-muted">Nearby captains unavailable</span>
+                ) : (
+                  <span>{nearby.freeCount} free captain{nearby.freeCount === 1 ? '' : 's'} nearby</span>
+                )}
+              </div>
               <button
                 type="button"
-                className="ml-auto rounded-full p-1 text-neutral-500 hover:bg-white"
+                className="icon-btn h-8 w-8 border-0 shadow-none"
                 aria-label="Refresh nearby captains"
                 onClick={() => loadNearby(pickup || DEFAULT_CENTER)}
               >
-                <RefreshCw size={12} />
+                <RefreshCw size={13} className={nearbyState.loading ? 'animate-spin' : ''} />
               </button>
             </div>
-            <p className="mt-1 text-[10px] leading-snug text-neutral-500">
+            <p className="pb-1 text-center text-[10px] text-ink-muted">
               Dots are geohash6 cell counts — approximate areas, never exact captain positions.
             </p>
-            {nearbyState.error ? (
-              <button
-                type="button"
-                className="mt-1 text-[11px] font-semibold text-route"
-                onClick={() => loadNearby(pickup || DEFAULT_CENTER)}
-              >
-                Retry nearby
-              </button>
-            ) : null}
           </div>
-
-          <div>
-            <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-neutral-500">
-              <Clock3 size={12} /> Recent places
-            </p>
-            {recent.length ? (
-              <div className="flex flex-wrap gap-2">
-                {recent.map((place, i) => (
-                  <button
-                    key={`${place.lat}-${place.lng}-${i}`}
-                    type="button"
-                    onClick={() => chooseDrop(place)}
-                    className="flex max-w-full items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 py-1.5 text-[11px] active:scale-95"
-                  >
-                    <MapPin size={11} className="shrink-0 text-danger" />
-                    <span className="max-w-[170px] truncate">{placeLabel(place)}</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="text-[11px] text-neutral-500">
-                No recent places yet — search a destination and it will show up here.
-              </p>
-            )}
-          </div>
-        </div>
-      </BottomSheet>
+        </BottomSheet>
+      </div>
     </Layout>
   );
 }

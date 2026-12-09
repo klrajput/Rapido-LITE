@@ -4,13 +4,13 @@ Bike-taxi booking demo with **rider, captain and admin apps**, an atomic dispatc
 surge, integer-paise ledger and a 20-captain simulator. One repo, one Express + Socket.io process,
 MongoDB Atlas-compatible replica set, React (Vite) + Tailwind frontend.
 
-[![CI](https://github.com/Kartikm-hub/rapido-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/Kartikm-hub/rapido-lite/actions/workflows/ci.yml)
+[![CI](https://github.com/klrajput/Rapido-LITE/actions/workflows/ci.yml/badge.svg)](https://github.com/klrajput/Rapido-LITE/actions/workflows/ci.yml)
 
 > **Academic project. No real rides, payments or drivers.**
 
 | | |
 |---|---|
-| Repo | https://github.com/Kartikm-hub/rapido-lite |
+| Repo | https://github.com/klrajput/Rapido-LITE |
 | **Live app (rider / captain / admin)** | **https://rapido-lite.onrender.com** |
 | Live health | https://rapido-lite.onrender.com/health |
 | Live API | https://rapido-lite.onrender.com/api/v1 |
@@ -142,7 +142,7 @@ Prerequisites: **Node ≥ 20**, npm, and a MongoDB **replica set** (transactions
 The build was verified on Node 26.11 and a local MongoDB 7.0 replica set.
 
 ```bash
-git clone https://github.com/Kartikm-hub/rapido-lite.git
+git clone https://github.com/klrajput/Rapido-LITE.git
 cd rapido-lite
 ```
 
