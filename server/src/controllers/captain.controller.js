@@ -64,6 +64,16 @@ export async function setStatus(req, res) {
   captain.lastSeenAt = new Date();
   if (status === 'OFFLINE') captain.pendingOfferRideId = null;
   await captain.save();
+  if (status === 'OFFLINE') {
+    // Expire any live offer immediately; the 15 s offer timer is only the backstop.
+    try {
+      const { expirePendingOfferForCaptain } = await import('../services/dispatch.service.js');
+      await expirePendingOfferForCaptain(String(captain._id));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn('[captain:offline] could not expire pending offer:', err.message);
+    }
+  }
   return ok(res, { status: captain.status, approved: captain.approved });
 }
 

@@ -23,7 +23,7 @@ echo "captainId=$CAP_ID"
 say "captain goes ONLINE"
 curl -fsS -X PATCH "$API/captains/me/status" -H "authorization: Bearer $CT" -H 'content-type: application/json' -d '{"status":"ONLINE"}' | J '.data.status' | grep -q ONLINE || fail "captain online"
 
-say "rider estimate (14.2km / 27min must be 16700 paise)"
+say "rider estimate (paise; the 16700-paise FARE-1 example is unit-tested)"
 EST=$(curl -fsS -X POST "$API/fares/estimate" -H "authorization: Bearer $RT" -H 'content-type: application/json' \
   -d '{"pickup":{"address":"GLA University Gate","lat":27.4924,"lng":77.6737},"drop":{"address":"Mathura Junction","lat":27.5030,"lng":77.6810},"paymentMethod":"WALLET"}')
 echo "$EST" | jq -c '.data.fare'
