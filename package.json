@@ -21,7 +21,9 @@
     "start": "node server/src/server.js",
     "docker:up": "docker compose up -d --build",
     "docker:seed": "docker compose exec api node server/scripts/seed.js",
-    "ci:test": "node --test server/test/"
+    "ci:test": "node --test server/test/",
+    "lint:server": "eslint server/src server/scripts server/test",
+    "lint:client": "eslint client/src"
   },
   "devDependencies": {
     "eslint": "^9.17.0",

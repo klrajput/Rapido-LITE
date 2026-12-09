@@ -49,7 +49,7 @@ jobs:
           docker exec mongo-ci mongosh --quiet --eval 'db.adminCommand({hello:1}).isWritablePrimary'
 
       - name: Lint the server
-        run: npm --prefix server run lint
+        run: npm run lint:server
 
       - name: Unit + concurrency tests
         run: npm --prefix server test
