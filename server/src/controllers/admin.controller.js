@@ -94,7 +94,7 @@ export async function stats(_req, res) {
   ]);
 
   return ok(res, {
-    date: startOfDay.toISOString().slice(0, 10),
+    date: startOfDay.toLocaleDateString("en-CA"),
     onlineCaptains: captains.filter((c) => c.status === 'ONLINE').length,
     onTripCaptains: captains.filter((c) => c.status === 'ON_TRIP').length,
     totalCaptains: captains.length,

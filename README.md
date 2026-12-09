@@ -9,7 +9,7 @@ MERN + Socket.io + Leaflet/OSRM. Academic project. No real rides, payments or dr
 cp .env.example .env          # set MONGO_URI + JWT_SECRET
 npm run install:all
 npm run seed
-npm run dev:server            # http://localhost:5000
+npm run dev:server            # http://localhost:5050
 npm run dev:client            # http://localhost:5173
 npm run simulate              # 20 captains on real roads
 ```
