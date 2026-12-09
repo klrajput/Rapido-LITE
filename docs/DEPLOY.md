@@ -196,6 +196,7 @@ Config is runtime (`GET /config.js`), so changing any of these needs only a rest
 |---|---|---|
 | `MAP_PROVIDER` | `osm` | `osm` or optional `google` |
 | `MAP_TILES_URL` | OSM standard tiles | point at any OSM-compatible tile server |
+| `MAP_TILE_FALLBACKS` | CARTO light + OSM France HOT | free servers tried automatically when the primary tile server is blocked (a notice + retry appears if all fail) |
 | `GEOCODER` | `nominatim` | or `photon` |
 | `NOMINATIM_URL` | `https://nominatim.openstreetmap.org` | self-hosted Nominatim allowed |
 | `GEOCODER_EMAIL` | empty | optional contact email for the Nominatim policy |

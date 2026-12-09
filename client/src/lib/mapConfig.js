@@ -25,6 +25,9 @@ export const MAPS = {
       env.VITE_MAP_TILE_ATTRIBUTION ||
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   ).replace(/&copy;/g, '\u00a9'),
+  tileFallbacks: Array.isArray(win.tileFallbacks) && win.tileFallbacks.length
+    ? win.tileFallbacks.filter((f) => f && f.url)
+    : [],
   geocoder: String(win.geocoder || env.VITE_GEOCODER || 'nominatim').toLowerCase(),
   geocoderUrl: String(win.geocoderUrl || env.VITE_NOMINATIM_URL || 'https://nominatim.openstreetmap.org').replace(
     /\/+$/,

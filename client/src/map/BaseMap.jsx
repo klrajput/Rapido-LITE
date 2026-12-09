@@ -6,6 +6,12 @@ import { MapContext } from './MapContext.js';
 
 export const DEFAULT_CENTER = { lat: 27.4924, lng: 77.6737 };
 
+const decodeHtml = (value = '') =>
+  String(value)
+    .replace(/&copy;/g, '\u00a9')
+    .replace(/&amp;/g, '&')
+    .replace(/<[^>]+>/g, '');
+
 /* ------------------------------------------------------------------ Leaflet ------- */
 
 /**
@@ -58,9 +64,33 @@ function LeafletBaseMap({ center, zoom, bounds, onReady, children, className, in
   const lat = Number.isFinite(Number(center?.lat)) ? Number(center.lat) : DEFAULT_CENTER.lat;
   const lng = Number.isFinite(Number(center?.lng)) ? Number(center.lng) : DEFAULT_CENTER.lng;
   const context = useMemo(() => ({ provider: 'leaflet', map: null, google: null }), []);
+  // Free tile providers, tried in order when a network blocks the previous one (no paid fallback).
+  const providers = useMemo(
+    () => [
+      { url: MAPS.tileUrl, attribution: MAPS.tileAttribution },
+      ...(MAPS.tileFallbacks || []).map((f) => ({ url: f.url, attribution: decodeHtml(f.attribution || MAPS.tileAttribution) })),
+    ],
+    []
+  );
+  const [tileIndex, setTileIndex] = useState(0);
+  const [tileProblem, setTileProblem] = useState(false);
+  const tileErrors = useRef(0);
+
+  const onTileError = () => {
+    tileErrors.current += 1;
+    if (tileErrors.current < 6) return;
+    tileErrors.current = 0;
+    setTileIndex((idx) => {
+      if (idx < providers.length - 1) return idx + 1;
+      setTileProblem(true);
+      return idx;
+    });
+  };
+  const provider = providers[tileIndex] || providers[0];
   return (
     <MapContext.Provider value={context}>
       <MapContainer
+        key={`leaflet-${tileIndex}`}
         center={[lat, lng]}
         zoom={zoom}
         zoomControl={false}
@@ -72,9 +102,34 @@ function LeafletBaseMap({ center, zoom, bounds, onReady, children, className, in
         className={className}
       >
         <TileLayer
-          attribution={`${MAPS.tileAttribution} · Search: ${MAPS.geocoder === 'nominatim' ? 'Nominatim' : 'Photon'}`}
-          url={MAPS.tileUrl}
+          key={provider.url}
+          attribution={`${provider.attribution} · Search: ${MAPS.geocoder === 'nominatim' ? 'Nominatim' : 'Photon'}`}
+          url={provider.url}
+          eventHandlers={{
+            tileerror: onTileError,
+            load: () => {
+              tileErrors.current = 0;
+              setTileProblem(false);
+            },
+          }}
         />
+        {tileProblem ? (
+          <div className="pointer-events-auto absolute inset-x-3 top-3 z-[500] rounded-xl border border-amber-300 bg-amber-50/95 px-3 py-2 text-[11px] text-amber-900 shadow">
+            <p className="font-semibold">Map tiles are blocked on this network.</p>
+            <p>Address search still works below. </p>
+            <button
+              type="button"
+              className="btn-secondary mt-1 min-h-[30px] px-2 text-[11px]"
+              onClick={() => {
+                tileErrors.current = 0;
+                setTileProblem(false);
+                setTileIndex(0);
+              }}
+            >
+              Retry tiles
+            </button>
+          </div>
+        ) : null}
         <MapBridge center={center} zoom={zoom} bounds={bounds} onReady={onReady} />
         {children}
       </MapContainer>

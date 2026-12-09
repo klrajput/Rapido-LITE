@@ -288,13 +288,16 @@ Everything is runtime-configurable (served by `GET /config.js`, so no client reb
 |---|---|---|
 | `MAP_PROVIDER` | `osm` | `osm` (free stack) or `google` (opt-in, needs a key) |
 | `MAP_TILES_URL` | `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` | any OSM-compatible tile server |
+| `MAP_TILE_FALLBACKS` | CARTO light + OSM France HOT | free tile servers the browser falls back to automatically when tiles are blocked |
 | `GEOCODER` | `nominatim` | `nominatim` (default) or `photon` |
 | `NOMINATIM_URL` | `https://nominatim.openstreetmap.org` | self-hosted Nominatim works too |
 | `GEOCODER_EMAIL` | empty | optional contact email, recommended by the Nominatim policy |
 | `OSRM_URL` | `https://router.project-osrm.org` | routing server |
 
 **Usage-policy compliance (public OSM services):** search is debounced (600 ms), cached per query,
-hard-limited to ≤1 request/second and reverse geocoding shares the same limiter; routes are cached
+hard-limited to ≤1 request/second and reverse geocoding shares the same limiter; if a network blocks the
+primary tile server the map automatically rotates to CARTO/OSM-France free tiles (and shows an actionable
+notice with retry if all are blocked); routes are cached
 server-side for 5 minutes and fall back to an offline haversine estimate; no bulk geocoding, no
 prefetching, and Nominatim/OSM attribution is visible in the UI. There are **no paid API keys** and no
 Google dependency — Google Maps remains an optional, disabled-by-default provider

@@ -23,6 +23,8 @@ services:
         value: osm
       - key: MAP_TILES_URL
         value: https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
+      - key: MAP_TILE_FALLBACKS
+        value: "" # optional; built-in free fallbacks (CARTO light, OSM France HOT) are used when tiles fail
       - key: GEOCODER
         value: nominatim
       - key: NOMINATIM_URL

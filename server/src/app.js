@@ -34,6 +34,26 @@ const MAP_PROVIDER_PREF = String(process.env.MAP_PROVIDER || 'osm').toLowerCase(
 const MAP_TILES_URL = String(
   process.env.MAP_TILES_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 );
+// Free fallbacks used automatically by the client when a tile server is blocked/unreachable.
+const DEFAULT_TILE_FALLBACKS = [
+  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  'https://tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+];
+const MAP_TILE_FALLBACKS = String(process.env.MAP_TILE_FALLBACKS || '')
+  .split(',')
+  .map((u) => u.trim())
+  .filter(Boolean);
+const tileFallbackUrls = MAP_TILE_FALLBACKS.length ? MAP_TILE_FALLBACKS : DEFAULT_TILE_FALLBACKS;
+const TILE_ATTRIBUTION = {
+  'tile.openstreetmap.org': '\u00a9 OpenStreetMap contributors',
+  'basemaps.cartocdn.com': '\u00a9 OpenStreetMap contributors \u00a9 CARTO',
+  'tile.openstreetmap.fr': '\u00a9 OpenStreetMap contributors \u00a9 OSM France',
+};
+function attributionFor(template) {
+  const host = hostFromUrl(template) || '';
+  const key = Object.keys(TILE_ATTRIBUTION).find((domain) => host.endsWith(domain));
+  return key ? TILE_ATTRIBUTION[key] : TILE_ATTRIBUTION['tile.openstreetmap.org'];
+}
 const GEOCODER = String(process.env.GEOCODER || 'nominatim').toLowerCase(); // nominatim | photon
 const GEOCODER_URL = String(process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org').replace(/\/+$/, '');
 const GEOCODER_EMAIL = String(process.env.GEOCODER_EMAIL || '');
@@ -62,7 +82,7 @@ function hostAllowlist(hostname) {
   if (parts.length > 2) allow.push(`https://*.${parts.slice(1).join('.')}`);
   return allow;
 }
-const tileHosts = hostAllowlist(hostFromUrl(MAP_TILES_URL));
+const tileHosts = [MAP_TILES_URL, ...tileFallbackUrls].flatMap((url) => hostAllowlist(hostFromUrl(url)));
 const geocoderHosts = hostAllowlist(hostFromUrl(GEOCODER_URL));
 
 const cspDirectives = {
@@ -108,7 +128,8 @@ app.get('/config.js', (_req, res) => {
     `window.__RAPIDO_CONFIG__ = ${JSON.stringify({
       mapProvider: effectiveProvider,
       tileUrl: MAP_TILES_URL,
-      tileAttribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      tileAttribution: attributionFor(MAP_TILES_URL),
+      tileFallbacks: tileFallbackUrls.map((url) => ({ url, attribution: attributionFor(url) })),
       geocoder: effectiveGeocoder,
       geocoderUrl: GEOCODER_URL,
       geocoderEmail: GEOCODER_EMAIL,
