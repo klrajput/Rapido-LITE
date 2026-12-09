@@ -23,7 +23,23 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    // The SPA needs OSM raster tiles (map) and Photon geocoding (address search / reverse geocode).
+    // Leaflet also injects inline styles, which style-src already allows.
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        'img-src': ["'self'", 'data:', 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org'],
+        'connect-src': ["'self'", 'ws:', 'wss:', 'https://photon.komoot.io', 'https://*.tile.openstreetmap.org'],
+        'script-src': ["'self'"],
+        // Keep plain-HTTP local Docker previews usable; HTTPS deployments ignore it anyway.
+        'upgrade-insecure-requests': config.isProd ? [] : null,
+      },
+    },
+  })
+);
 app.use(
   cors({
     origin: (origin, cb) => {
