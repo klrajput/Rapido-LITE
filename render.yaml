@@ -1,0 +1,36 @@
+# Render blueprint for the Rapido-lite backend (one instance only: offer timers and live
+# positions are in memory). Create the service from this file or set the fields manually.
+services:
+  - type: web
+    name: rapido-lite-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      - key: OSRM_URL
+        value: https://router.project-osrm.org
+      - key: OFFER_TIMEOUT_MS
+        value: "15000"
+      - key: DISPATCH_MAX_MS
+        value: "180000"
+      - key: SERVICE_CENTER
+        value: 27.4924,77.6737
+      - key: SERVICE_RADIUS_M
+        value: "25000"
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: GPS_FLUSH_MS
+        value: "20000"
+      - key: ADMIN_LIVE_MS
+        value: "2000"
