@@ -23,23 +23,62 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+// Map provider is a runtime setting: a Google Maps key can be added on Render without rebuilding
+// the SPA, because the browser reads /config.js (served below) before the app bundle.
+const MAP_PROVIDER_PREF = String(process.env.MAP_PROVIDER || 'auto').toLowerCase();
+const GOOGLE_MAPS_API_KEY = String(process.env.GOOGLE_MAPS_API_KEY || '');
+const GOOGLE_MAPS_MAP_ID = String(process.env.GOOGLE_MAPS_MAP_ID || '');
+const googleMapsEnabled = !!GOOGLE_MAPS_API_KEY && MAP_PROVIDER_PREF !== 'leaflet';
+
+const cspDirectives = {
+  'img-src': [
+    "'self'",
+    'data:',
+    'blob:',
+    'https://*.tile.openstreetmap.org',
+    'https://tile.openstreetmap.org',
+    ...(googleMapsEnabled
+      ? ['https://*.googleapis.com', 'https://*.gstatic.com', 'https://*.google.com', 'https://*.ggpht.com']
+      : []),
+  ],
+  'connect-src': [
+    "'self'",
+    'ws:',
+    'wss:',
+    'https://photon.komoot.io',
+    'https://*.tile.openstreetmap.org',
+    ...(googleMapsEnabled ? ['https://*.googleapis.com', 'https://*.google.com', 'blob:'] : []),
+  ],
+  'script-src': [
+    "'self'",
+    ...(googleMapsEnabled ? ['https://maps.googleapis.com', 'https://maps.gstatic.com', "'unsafe-eval'"] : []),
+  ],
+  'worker-src': ["'self'", 'blob:'],
+  'style-src': ["'self'", 'https:', "'unsafe-inline'"],
+  // Keep plain-HTTP local Docker previews usable; HTTPS deployments ignore it anyway.
+  'upgrade-insecure-requests': config.isProd ? [] : null,
+};
+
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
-    // The SPA needs OSM raster tiles (map) and Photon geocoding (address search / reverse geocode).
-    // Leaflet also injects inline styles, which style-src already allows.
-    contentSecurityPolicy: {
-      useDefaults: true,
-      directives: {
-        'img-src': ["'self'", 'data:', 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org'],
-        'connect-src': ["'self'", 'ws:', 'wss:', 'https://photon.komoot.io', 'https://*.tile.openstreetmap.org'],
-        'script-src': ["'self'"],
-        // Keep plain-HTTP local Docker previews usable; HTTPS deployments ignore it anyway.
-        'upgrade-insecure-requests': config.isProd ? [] : null,
-      },
-    },
+    contentSecurityPolicy: { useDefaults: true, directives: cspDirectives },
   })
 );
+
+/** Runtime map configuration for the SPA (no rebuild needed to switch map providers). */
+app.get('/config.js', (_req, res) => {
+  res.type('application/javascript');
+  res.set('Cache-Control', 'no-store');
+  res.send(
+    `window.__RAPIDO_CONFIG__ = ${JSON.stringify({
+      mapProvider: MAP_PROVIDER_PREF,
+      googleMapsApiKey: googleMapsEnabled ? GOOGLE_MAPS_API_KEY : '',
+      googleMapsMapId: GOOGLE_MAPS_MAP_ID,
+    })};`
+  );
+});
+
 app.use(
   cors({
     origin: (origin, cb) => {

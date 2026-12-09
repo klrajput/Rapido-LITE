@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Search, X } from 'lucide-react';
+import { GOOGLE_MAPS_ENABLED } from '../lib/mapConfig.js';
+import { loadGoogleMaps } from './google/googleLoader.js';
 
 const PHOTON_API = 'https://photon.komoot.io/api/';
 const PHOTON_REVERSE = 'https://photon.komoot.io/reverse';
@@ -20,6 +22,8 @@ export const featureLabel = (f) => {
   return [p.name, p.street, p.district, p.city, p.state].filter(Boolean).slice(0, 4).join(', ');
 };
 
+/* ---------------------------------------------------------------- OpenStreetMap ---- */
+
 /** Photon forward geocoding -> [{label,lat,lng}] (debounced + cached by SearchBox). */
 export async function photonSearch(query, limit = 5) {
   const q = String(query || '').trim();
@@ -34,21 +38,81 @@ export async function photonSearch(query, limit = 5) {
     .filter((r) => r.label && Number.isFinite(r.lat) && Number.isFinite(r.lng));
 }
 
-/** Photon reverse geocoding for dragged pins -> {label,lat,lng} (never throws). */
+async function photonReverse(lat, lng) {
+  const json = await rateLimitedFetch(`${PHOTON_REVERSE}?lat=${lat}&lon=${lng}&limit=1&lang=en`);
+  const f = (json.features || [])[0];
+  return featureLabel(f);
+}
+
+/* ------------------------------------------------------------------- Google Maps ---- */
+
+let googleGeocodeFailed = false;
+
+async function googleGeocoder() {
+  if (!GOOGLE_MAPS_ENABLED || googleGeocodeFailed) return null;
+  try {
+    const google = await loadGoogleMaps();
+    if (!google?.maps?.Geocoder) return null;
+    return new google.maps.Geocoder();
+  } catch {
+    googleGeocodeFailed = true;
+    return null;
+  }
+}
+
+/** Google Geocoding API forward search -> [{label,lat,lng}], falling back to Photon. */
+export async function googleSearch(query, limit = 5) {
+  const geocoder = await googleGeocoder();
+  if (!geocoder) return photonSearch(query, limit);
+  try {
+    const { results } = await geocoder.geocode({
+      address: String(query || '').trim(),
+      componentRestrictions: { country: 'IN' },
+    });
+    return (results || []).slice(0, limit).map((r) => ({
+      label: r.formatted_address,
+      lat: r.geometry.location.lat(),
+      lng: r.geometry.location.lng(),
+    }));
+  } catch {
+    return photonSearch(query, limit);
+  }
+}
+
+/** Provider-aware forward search used by the input. */
+export async function searchPlaces(query, limit = 5) {
+  if (GOOGLE_MAPS_ENABLED) return googleSearch(query, limit);
+  return photonSearch(query, limit);
+}
+
+/** Provider-aware reverse geocoding for dragged pins -> {label,lat,lng} (never throws). */
 export async function reverseGeocode(lat, lng) {
   const fallback = { label: `Dropped pin (${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)})`, lat, lng };
+  if (GOOGLE_MAPS_ENABLED) {
+    const geocoder = await googleGeocoder();
+    if (geocoder) {
+      try {
+        const { results } = await geocoder.geocode({ location: { lat: Number(lat), lng: Number(lng) } });
+        const label = results?.[0]?.formatted_address;
+        if (label) return { label, lat, lng };
+      } catch {
+        /* fall through to Photon */
+      }
+    }
+  }
   try {
-    const json = await rateLimitedFetch(`${PHOTON_REVERSE}?lat=${lat}&lon=${lng}&limit=1&lang=en`);
-    const f = (json.features || [])[0];
-    const label = featureLabel(f);
+    const label = await photonReverse(lat, lng);
     return label ? { label, lat, lng } : fallback;
   } catch {
     return fallback;
   }
 }
 
+/* ---------------------------------------------------------------------- component ---- */
+
 /**
- * Photon search input: debounced ~600 ms, cached, max one request/second, keyboard friendly.
+ * Address search input: debounced ~600 ms, cached, max one request/second, keyboard friendly.
+ * Uses Google Geocoding when a Google Maps key is configured, Photon otherwise.
  * Default export name/props (`onSelect`, `placeholder`, `className`) are stable for reuse.
  */
 export default function SearchBox({
@@ -85,7 +149,7 @@ export default function SearchBox({
       }
       setLoading(true);
       try {
-        const items = await photonSearch(q);
+        const items = await searchPlaces(q);
         cache.current.set(q, items);
         setResults(items);
         setOpen(true);

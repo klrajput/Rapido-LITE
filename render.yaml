@@ -18,6 +18,12 @@ services:
         value: "true"
       - key: SEED_ON_BOOT
         value: "true" # seeds Atlas on first boot only (1 admin / 5 riders / 25 captains / 30 rides)
+      - key: MAP_PROVIDER
+        value: auto # auto = Google Maps when GOOGLE_MAPS_API_KEY is set, else Leaflet + OpenStreetMap
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false # Google Maps JavaScript API + Geocoding API key (restrict by HTTP referrer)
+      - key: GOOGLE_MAPS_MAP_ID
+        sync: false
       - key: MONGO_URI
         sync: false # Atlas URI, Network Access 0.0.0.0/0, database name rapido-lite
       - key: JWT_SECRET

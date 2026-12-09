@@ -39,8 +39,9 @@ so each owner can walk through one route, one schema and one design decision in 
 
 - **Server**: Node 20/26, Express 4, Socket.io, Mongoose 8 (MongoDB Atlas replica set), zod, bcryptjs,
   jsonwebtoken, helmet, cors, express-rate-limit, express-mongo-sanitize, ngeohash, nanoid, multer, morgan.
-- **Client**: React 18 + Vite, Tailwind CSS, Zustand, react-leaflet/Leaflet, socket.io-client, axios,
-  framer-motion, recharts, react-hot-toast, lucide-react, zod.
+- **Client**: React 18 + Vite, Tailwind CSS, Zustand, **Google Maps JavaScript API (or react-leaflet/Leaflet
+  + OpenStreetMap as the zero-key fallback)**, socket.io-client, axios, framer-motion, recharts,
+  react-hot-toast, lucide-react, zod.
 - **Simulator**: plain Node script using the public REST + socket APIs (axios, socket.io-client).
 - **Tools**: ESLint 9 + Prettier, node:test, curl smoke test, Playwright-free headless Chrome checks.
 
@@ -247,6 +248,7 @@ runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 | Render service | `srv-dccj0vvlot8c73d36ev0` ([dashboard](https://dashboard.render.com/web/srv-dccj0vvlot8c73d36ev0)) |
 | Runtime | Docker (`Dockerfile`) — one origin serves SPA + REST + Socket.io |
 | Database | MongoDB Atlas replica set (`rapido-lite` database) |
+| Map | Google Maps when `GOOGLE_MAPS_API_KEY` is set at runtime, otherwise Leaflet + OpenStreetMap (switchable with `MAP_PROVIDER`) |
 | Secrets | Render env vars (`MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, …); GitHub secrets `RENDER_API_KEY`, `RENDER_SERVICE_ID`, `MONGO_URI` |
 | Auto-deploy | `.github/workflows/deploy.yml` triggers a Render deploy on every push to `main` |
 | Database reset | `.github/workflows/seed-atlas.yml` (Actions → Seed Atlas database → `seed`) |
@@ -267,6 +269,23 @@ runbook: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 Deployment artifacts in the repo: `Dockerfile`, `docker-compose.yml`, `render.yaml`, `.dockerignore`,
 `.github/workflows/{ci,deploy,seed-atlas}.yml`, `server/scripts/seed-core.js` + `SEED_ON_BOOT`.
+
+### Map provider (Google Maps / OpenStreetMap)
+
+The map is provider-agnostic: **Google Maps** when a key is configured, **Leaflet + OpenStreetMap**
+otherwise. The configuration is runtime (`GET /config.js`), so activating Google Maps needs **no client
+rebuild** — just set these env vars on Render and redeploy:
+
+| Variable | Example | Notes |
+|---|---|---|
+| `GOOGLE_MAPS_API_KEY` | `AIza…` | enable **Maps JavaScript API** + **Geocoding API**; restrict the key by HTTP referrer to `https://rapido-lite.onrender.com/*` (and `http://localhost:*/*` for dev) |
+| `MAP_PROVIDER` | `auto` | `auto` = Google when a key exists, else OSM; `google`/`leaflet` force one |
+| `GOOGLE_MAPS_MAP_ID` | optional | vector map id, leave empty for raster |
+
+Both implementations share the same UI: draggable pickup/drop pins, gliding captain marker, route
+polyline, geohash6 nearby dots, rate-limited search and reverse geocoding (Google Geocoder in Google
+mode, Photon in OSM mode). If the key is invalid/unauthorised the map falls back to OpenStreetMap
+automatically instead of breaking the app.
 
 ### Redeploy / rollback
 

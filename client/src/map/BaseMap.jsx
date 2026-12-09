@@ -1,7 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
+import { GOOGLE_MAPS_ENABLED, MAPS, MAP_PROVIDER } from '../lib/mapConfig.js';
+import { loadGoogleMaps } from './google/googleLoader.js';
+import { MapContext } from './MapContext.js';
 
 export const DEFAULT_CENTER = { lat: 27.4924, lng: 77.6737 };
+
+/* ------------------------------------------------------------------ Leaflet ------- */
 
 /**
  * Bridges imperative Leaflet concerns:
@@ -49,7 +54,176 @@ function MapBridge({ center, zoom, bounds, onReady }) {
   return null;
 }
 
-/** OSM tiles, full-height container, divIcon markers only (default Leaflet images break under Vite). */
+function LeafletBaseMap({ center, zoom, bounds, onReady, children, className, interactive, attributionControl }) {
+  const lat = Number.isFinite(Number(center?.lat)) ? Number(center.lat) : DEFAULT_CENTER.lat;
+  const lng = Number.isFinite(Number(center?.lng)) ? Number(center.lng) : DEFAULT_CENTER.lng;
+  const context = useMemo(() => ({ provider: 'leaflet', map: null, google: null }), []);
+  return (
+    <MapContext.Provider value={context}>
+      <MapContainer
+        center={[lat, lng]}
+        zoom={zoom}
+        zoomControl={false}
+        attributionControl={attributionControl}
+        scrollWheelZoom={interactive}
+        dragging={interactive}
+        doubleClickZoom={interactive}
+        touchZoom={interactive}
+        className={className}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <MapBridge center={center} zoom={zoom} bounds={bounds} onReady={onReady} />
+        {children}
+      </MapContainer>
+    </MapContext.Provider>
+  );
+}
+
+/* ------------------------------------------------------------------- Google ------- */
+
+/** Adapter so existing pages that call `map.invalidateSize()` keep working with Google Maps. */
+function toMapAdapter(map, google) {
+  if (!map) return null;
+  return {
+    provider: 'google',
+    invalidateSize: () => google?.maps?.event?.trigger(map, 'resize'),
+    getZoom: () => map.getZoom(),
+    setView: (latlng, nextZoom) => {
+      if (Array.isArray(latlng)) map.setCenter({ lat: latlng[0], lng: latlng[1] });
+      if (nextZoom) map.setZoom(nextZoom);
+    },
+    panTo: (target) => map.panTo({ lat: target.lat, lng: target.lng }),
+    raw: map,
+  };
+}
+
+function GoogleBaseMap({ center, zoom, bounds, onReady, children, className, interactive }) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const googleRef = useRef(null);
+  const [status, setStatus] = useState(GOOGLE_MAPS_ENABLED ? 'loading' : 'failed');
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!GOOGLE_MAPS_ENABLED) {
+      setStatus('failed');
+      return undefined;
+    }
+    const onAuthFailure = () => setStatus('failed');
+    window.addEventListener('rapido:gmaps-auth-failure', onAuthFailure);
+
+    loadGoogleMaps()
+      .then((google) => {
+        if (cancelled || !containerRef.current) return;
+        googleRef.current = google;
+        const lat = Number.isFinite(Number(center?.lat)) ? Number(center.lat) : DEFAULT_CENTER.lat;
+        const lng = Number.isFinite(Number(center?.lng)) ? Number(center.lng) : DEFAULT_CENTER.lng;
+        const map = new google.maps.Map(containerRef.current, {
+          center: { lat, lng },
+          zoom,
+          disableDefaultUI: true,
+          zoomControl: false,
+          fullscreenControl: false,
+          streetViewControl: false,
+          mapTypeControl: false,
+          clickableIcons: false,
+          gestureHandling: interactive === false ? 'none' : 'greedy',
+          ...(MAPS.mapId ? { mapId: MAPS.mapId } : {}),
+        });
+        mapRef.current = map;
+        const adapter = toMapAdapter(map, google);
+        readyRef.current?.(adapter);
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(() => google.maps.event.trigger(map, 'resize'));
+          ro.observe(containerRef.current);
+          map.__rapidoResizeObserver = ro;
+        }
+        setStatus('ready');
+      })
+      .catch((err) => {
+        console.warn('[map] Google Maps unavailable, falling back to Leaflet:', err.message);
+        if (!cancelled) setStatus('failed');
+      });
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('rapido:gmaps-auth-failure', onAuthFailure);
+      mapRef.current?.__rapidoResizeObserver?.disconnect();
+      if (mapRef.current && googleRef.current) googleRef.current.maps.event.clearInstanceListeners(mapRef.current);
+      mapRef.current = null;
+    };
+  }, []);
+
+  const boundsKey = Array.isArray(bounds) && bounds.length >= 2 ? JSON.stringify(bounds) : '';
+  const centerKey = center ? `${center.lat},${center.lng}` : '';
+  const zoomKey = zoom ?? '';
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== 'ready') return;
+    const google = googleRef.current;
+    if (boundsKey) {
+      const points = JSON.parse(boundsKey).map(([lat, lng]) => ({ lat: Number(lat), lng: Number(lng) }));
+      if (points.length === 1) {
+        map.setCenter(points[0]);
+      } else {
+        const b = new google.maps.LatLngBounds();
+        points.forEach((p) => b.extend(p));
+        map.fitBounds(b, 56);
+        if (map.getZoom() > 16) map.setZoom(16);
+      }
+      return;
+    }
+    if (centerKey) {
+      const [lat, lng] = centerKey.split(',').map(Number);
+      map.setCenter({ lat, lng });
+      if (zoomKey) map.setZoom(Number(zoomKey));
+    }
+  }, [status, boundsKey, centerKey, zoomKey]);
+
+  const context = useMemo(
+    () =>
+      status === 'ready'
+        ? { provider: 'google', map: mapRef.current, google: googleRef.current, mapId: MAPS.mapId }
+        : { provider: 'google', map: null, google: null, mapId: MAPS.mapId },
+    [status]
+  );
+
+  if (status === 'failed') {
+    return (
+      <LeafletBaseMap
+        center={center}
+        zoom={zoom}
+        bounds={bounds}
+        onReady={onReady}
+        className={className}
+        interactive={interactive}
+        attributionControl
+      >
+        {children}
+      </LeafletBaseMap>
+    );
+  }
+
+  return (
+    <div className={`relative ${className}`}>
+      <div ref={containerRef} className="h-full w-full" />
+      {status === 'loading' ? (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral-200/70">
+          <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold shadow">Loading Google Maps…</span>
+        </div>
+      ) : null}
+      <MapContext.Provider value={context}>{status === 'ready' ? children : null}</MapContext.Provider>
+    </div>
+  );
+}
+
+/** Provider-agnostic map: Google Maps when configured, otherwise Leaflet + OpenStreetMap. */
 export default function BaseMap({
   center = DEFAULT_CENTER,
   zoom = 14,
@@ -60,26 +234,32 @@ export default function BaseMap({
   interactive = true,
   attributionControl = true,
 }) {
-  const lat = Number.isFinite(Number(center?.lat)) ? Number(center.lat) : DEFAULT_CENTER.lat;
-  const lng = Number.isFinite(Number(center?.lng)) ? Number(center.lng) : DEFAULT_CENTER.lng;
+  const provider = MAP_PROVIDER === 'google' ? 'google' : 'leaflet';
+  if (provider === 'google') {
+    return (
+      <GoogleBaseMap
+        center={center}
+        zoom={zoom}
+        bounds={bounds}
+        onReady={onReady}
+        className={className}
+        interactive={interactive}
+      >
+        {children}
+      </GoogleBaseMap>
+    );
+  }
   return (
-    <MapContainer
-      center={[lat, lng]}
+    <LeafletBaseMap
+      center={center}
       zoom={zoom}
-      zoomControl={false}
-      attributionControl={attributionControl}
-      scrollWheelZoom={interactive}
-      dragging={interactive}
-      doubleClickZoom={interactive}
-      touchZoom={interactive}
+      bounds={bounds}
+      onReady={onReady}
       className={className}
+      interactive={interactive}
+      attributionControl={attributionControl}
     >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      <MapBridge center={center} zoom={zoom} bounds={bounds} onReady={onReady} />
       {children}
-    </MapContainer>
+    </LeafletBaseMap>
   );
 }

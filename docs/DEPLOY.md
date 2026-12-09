@@ -159,6 +159,9 @@ npm run simulate                                          # optional
 | `CLIENT_URL` | recommended | `https://<service>.onrender.com` | exact origin(s), comma-separated, no trailing slash; only needed for a split SPA/API deploy (same-origin single service does not need CORS) |
 | `SERVE_CLIENT` | no | `true` | `false` disables SPA serving (API-only deployment) |
 | `SEED_ON_BOOT` | demo | `true` on Render | seeds the demo database automatically **only when it is empty** (written by the app itself, so no 27017 egress from your laptop is needed) |
+| `MAP_PROVIDER` | no | `auto` | `auto` = Google Maps when a key is set, else Leaflet/OSM; `google` / `leaflet` force one |
+| `GOOGLE_MAPS_API_KEY` | optional | `AIza…` | Maps JavaScript API + Geocoding API key; see “Google Maps” below |
+| `GOOGLE_MAPS_MAP_ID` | optional | empty | Google mapId for vector maps |
 | `OSRM_URL` | no | `https://router.project-osrm.org` | routing backend, cached 5 min |
 | `OFFER_TIMEOUT_MS` | no | `15000` | per-captain offer window |
 | `DISPATCH_MAX_MS` | no | `180000` | after this a REQUESTED ride becomes NO_CAPTAIN |
@@ -176,6 +179,25 @@ Client build-time variables (only for a split deployment; the single-service bui
 | `VITE_SOCKET_URL` | `https://api.example.com` | Socket.io origin |
 
 Simulator variables (run from a laptop, not inside the deploy): `API_URL`, `COUNT`, `ACCEPT_P`.
+
+## Google Maps (optional, runtime switch)
+
+The deployed app defaults to Leaflet + OpenStreetMap, which needs no key. To switch the live site to
+Google Maps **without rebuilding the client**:
+
+1. Google Cloud Console → create/select a project → **Billing** must be enabled (Maps Platform requires it).
+2. **APIs & Services → Library** → enable **Maps JavaScript API** and **Geocoding API**.
+3. **Credentials → Create credentials → API key** → edit it → *Application restrictions*: HTTP referrers:
+   `https://rapido-lite.onrender.com/*`, `http://localhost:*/*` (add your custom domain if any).
+   *API restrictions*: the two APIs above.
+4. Set the env var on Render: `GOOGLE_MAPS_API_KEY=<key>` (dashboard → Environment, or the Render API),
+   keep `MAP_PROVIDER=auto` (default). Redeploy/restart the service.
+5. Verify: `curl -s https://rapido-lite.onrender.com/config.js` should show the key, and the browser
+   map renders Google tiles (attribution "Google"). If the key is rejected, the UI logs a warning and
+   falls back to OpenStreetMap instead of breaking.
+
+Local Docker: `GOOGLE_MAPS_API_KEY=… docker compose up -d api`; local Vite dev: put
+`VITE_GOOGLE_MAPS_API_KEY=…` and `VITE_MAP_PROVIDER=auto` in `client/.env`.
 
 ## Optional split deployment (Vercel frontend + API elsewhere)
 
